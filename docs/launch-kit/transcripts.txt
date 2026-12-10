@@ -1,0 +1,14 @@
+Still for Mac — launch films
+Silent films with on-screen captions.
+
+Landscape overview (20 seconds)
+00:00–00:04  Capture a detail. Region, window or scrolling capture. A sample Point Reyes field guide fills the capture.
+00:04–00:08  Keep it within reach. Drag a preview to share its PNG. Three items sit on the shelf; the shared capture leaves it.
+00:08–00:12  Point it out. Arrows and numbered pins stay editable. A red arrow and pin appear on the map.
+00:12–00:16  Find it again. Search the words inside your screenshots. History narrows to the matching capture.
+00:16–00:20  Get Still for Mac. Completely free. Open source. niklex21.github.io/still
+
+Vertical cut (12 seconds)
+00:00–00:04  Keep it within reach. Drag a preview to share its PNG.
+00:04–00:08  Point it out. Arrows and numbered pins stay editable.
+00:08–00:12  Get Still for Mac. Completely free. Open source. niklex21.github.io/still

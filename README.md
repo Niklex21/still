@@ -1,11 +1,10 @@
-<p align="center">
-  <img src="Resources/StillIcon.png" width="112" alt="Still app icon">
-</p>
+# Still for Mac
 
-<h1 align="center">Still</h1>
-<p align="center">A local screenshot workspace for macOS. Capture, annotate, keep a few things handy, and find them again.</p>
+**A completely free, local screenshot tool for Mac.** Capture a detail, mark it up and drag it into another app. Still keeps the next few screenshots on a floating shelf and makes older captures searchable on your Mac. No account or subscription.
 
-Still is a native menu-bar app built with Swift, AppKit, and SwiftUI. It keeps a small queue of screenshots ready for drag and drop, an editable annotation canvas, and a searchable local history. No account, subscription, API key, or cloud service is required. An optional Raycast extension brings the same library to your launcher.
+[**Download for Mac**](https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg) · [Website](https://niklex21.github.io/still/) · [First five minutes](https://niklex21.github.io/still/guide/) · [Watch the tour](https://niklex21.github.io/still/launch-kit/)
+
+[![Still’s native editor with a numbered feedback pin on a coastal field guide](docs/launch-kit/social-card.jpg)](https://niklex21.github.io/still/)
 
 ## Download
 
@@ -29,6 +28,14 @@ Prefer to inspect and compile it yourself? Follow [Build and install](#build-and
 - **Work with batches:** order screenshots, add step titles and captions, build walkthroughs, combine images vertically or side by side, or compare two images with an aligned reveal slider or highlighted differences, adjustable tolerance, and ignored areas.
 - **Export:** PNG, JPEG, or HEIC with scale, maximum pixel width, and compression controls. Copy-for-sharing presets provide 1×, chat-ready, or a file under 2 MB. Destination apps can re-encode the pasted image. Walkthroughs export as a composite PNG, a PDF with one step per page, or Markdown with images.
 - **Stay in your flow:** customizable shortcuts and hover actions, a movable shelf, floating pins, optional launch at login, and Raycast integration.
+
+### A look inside
+
+| Floating shelf | Editable markup | Local History |
+| --- | --- | --- |
+| [![Three screenshots on the shelf](docs/launch-kit/shelf-detail.jpg)](docs/launch-kit/shelf.png) | [![Numbered feedback on a map](docs/launch-kit/editor-detail.jpg)](docs/launch-kit/editor.png) | [![History with local screenshot thumbnails](docs/launch-kit/history-detail.jpg)](docs/launch-kit/library.png) |
+
+[Capture and share](https://niklex21.github.io/still/guide/#shelf) · [Annotate and extract text](https://niklex21.github.io/still/guide/#markup) · [Find a screenshot](https://niklex21.github.io/still/guide/#history) · [Launch materials](docs/launch-kit/)
 
 ## Requirements
 

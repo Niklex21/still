@@ -88,3 +88,10 @@ Still uses Sparkle starting with bundle build 6. Preview 1 users install their f
 After publishing the release, run `./scripts/update-feed.sh TAG` on the signing Mac. It downloads the public DMG and checksum, generates a signed feed entry using the dedicated **org.Niklex21.Still.updates** Keychain account, and verifies the signature before replacing the feed. Review the diff and commit it to main with the download-link update. On the previous updater-enabled build, choose **Check for Updates…**, install, and check the relaunched bundle version. Keep the private key in the signing account’s Keychain. Developer ID and notarization are separate from Sparkle signing.
 
 The DMG packager loads the public US project settings from `Resources/release-usage.env`. Counts default to off until a user opts in. Set both `STILL_USAGE_TOKEN` and `STILL_USAGE_REGION` to empty strings to package a DMG without analytics. Plain source builds omit analytics unless both values are supplied.
+
+
+## Keep the public download current
+
+The [website](https://niklex21.github.io/still/) is served by GitHub Pages from `main/docs`. It uses static HTML. For each new release, update the visible version, DMG and release links in `README.md`, `docs/index.html`, `docs/guide/index.html` and `docs/launch-kit/index.html`, including the SoftwareApplication metadata. Link to the named release asset because GitHub’s “latest” redirect may skip previews. Keep the install and notarization wording aligned with the shipped binary.
+
+After Pages deploys, download through the public button and compare its SHA-256 to the checksum on that release. When changing press assets, refresh `docs/launch-kit/still-launch-kit.zip` with the images, videos, transcripts, copy, fact sheet, README and license.

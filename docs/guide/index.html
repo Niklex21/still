@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Still user guide — install, capture, annotate and search on Mac
+    </title>
+    <meta
+      name="description"
+      content="Install the free Still app on macOS. Learn capture shortcuts, drag and drop, scrolling screenshots, OCR, editable markup and walkthroughs."
+    />
+    <link rel="canonical" href="https://niklex21.github.io/still/guide/" />
+    <link
+      rel="sitemap"
+      type="application/xml"
+      href="https://niklex21.github.io/still/sitemap.xml"
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:title"
+      content="Still user guide — install, capture, annotate and search on Mac"
+    />
+    <meta
+      property="og:description"
+      content="Install the free Still app on macOS. Learn capture shortcuts, drag and drop, scrolling screenshots, OCR, editable markup and walkthroughs."
+    />
+    <meta property="og:url" content="https://niklex21.github.io/still/guide/" />
+    <meta
+      property="og:image"
+      content="https://niklex21.github.io/still/launch-kit/social-card.jpg"
+    />
+    <meta
+      property="og:image:alt"
+      content="Still for Mac with its native editor and a coastal field guide screenshot"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../launch-kit/icon.png" />
+    <link rel="stylesheet" href="../site.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Still user guide",
+        "url": "https://niklex21.github.io/still/guide/",
+        "about": { "@id": "https://niklex21.github.io/still/#app" }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to content</a>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="../"
+          ><img
+            src="../launch-kit/icon.png"
+            alt=""
+            width="36"
+            height="36"
+          />Still</a
+        >
+        <nav aria-label="Main">
+          <a href="../guide/">Guide</a><a href="../launch-kit/">Launch kit</a
+          ><a href="https://github.com/Niklex21/still">GitHub ↗</a>
+        </nav>
+      </header>
+      <main class="reader" id="main">
+        <h1>Your first five minutes with Still.</h1>
+        <p class="lede">
+          Install Still, capture a detail and hand it to another app. The
+          menu-bar icon gives you access to every capture mode.
+        </p>
+        <nav aria-label="Guide sections">
+          <a href="#install">Install</a><a href="#shelf">Capture &amp; share</a
+          ><a href="#markup">Markup</a><a href="#history">Local search</a
+          ><a href="#scroll">Scrolling</a><a href="#batch">Walkthroughs</a>
+        </nav>
+        <h2 id="install">Install Still</h2>
+        <a
+          class="button"
+          href="https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg"
+          >Download for Mac <span aria-hidden="true">↓</span></a
+        >
+        <ol>
+          <li>
+            Download the universal DMG, open it, then drag Still into
+            Applications. Open Still from Applications.
+          </li>
+          <li>
+            This preview is unnotarized. If macOS displays “Still Not Opened,”
+            choose Done. After verifying the source and deciding you trust the
+            download, go to System Settings → Privacy &amp; Security → Open
+            Anyway and confirm. The
+            <a
+              href="https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1"
+              >release page</a
+            >
+            includes a SHA-256 checksum. You can also
+            <a href="https://github.com/Niklex21/still#build-and-install"
+              >build the release from source</a
+            >.
+          </li>
+          <li>
+            Choose Capture Region in the Still menu. Allow Still in System
+            Settings → Privacy &amp; Security → Screen &amp; System Audio
+            Recording. Reopen Still if macOS asks.
+          </li>
+          <li>
+            Quick Start shows your current shortcuts. Choose Done to dismiss it,
+            or reopen it later from Help. Change any binding in Settings →
+            Shortcuts.
+          </li>
+        </ol>
+        <h2 id="shelf">Capture and share</h2>
+        <p>
+          Press <kbd>⌥⇧1</kbd> (Option–Shift–1), drag around a region and
+          release. Up to three recent captures appear separately. Older pending
+          ones stack behind them.
+        </p>
+        <figure>
+          <img
+            src="../launch-kit/shelf-detail.jpg"
+            width="700"
+            height="500"
+            alt="Three field guide screenshots waiting on the shelf"
+          />
+          <figcaption>
+            Drag a screenshot to share it. Drag the center of the handle above
+            it to move the entire shelf.
+          </figcaption>
+        </figure>
+        <p>
+          Drop a preview into a chat, a document or an upload target. A
+          successful drop removes it from the queue. A canceled drag leaves it
+          ready. Hover and press <kbd>⌘C</kbd> to copy for sharing or
+          <kbd>⌘Delete</kbd> to dismiss it into History.
+        </p>
+        <p>
+          Press <kbd>⌥⇧−</kbd> to collapse or restore the shelf. To use an
+          Upload button, hover the image, hold Option and choose Prepare for
+          Upload. In the file chooser press <kbd>⌘⇧G</kbd>, paste the path and
+          press Return.
+        </p>
+        <h2 id="markup">Annotate and extract text</h2>
+        <p>
+          Double-click a capture to edit it. Add an arrow or a numbered pin,
+          then press <kbd>⌘S</kbd>. Reopen the capture and choose Select to move
+          your mark. Hold Shift while drawing for a square or circle.
+        </p>
+        <img
+          loading="lazy"
+          src="../launch-kit/editor.png"
+          width="1000"
+          height="680"
+          alt="Still editor with a numbered pin and arrow pointing to a spot on the map"
+        />
+        <p>
+          Choose Select Text to copy part of a line, or hover a preview and
+          press <kbd>⌥⌘E</kbd> to copy its recognized text. For redaction, check
+          suggested masks and share the rendered image. The original and
+          editable base remain in your local library.
+        </p>
+        <h2 id="history">Find an earlier screenshot</h2>
+        <p>
+          Open History from the clock on the shelf. Search for words in a
+          screenshot, its title or a note. Filter by source app, capture type or
+          date. Still recognizes text locally with Apple Vision. Smart Search
+          can also use the Mac’s English sentence model. Optional image
+          descriptions require a supported Apple Intelligence Mac and model.
+        </p>
+        <p>
+          <a href="https://github.com/Niklex21/still#raycast"
+            >Import the optional Raycast extension</a
+          >
+          to search the same library from your launcher. To keep a sensitive
+          capture out of the library, choose Private Region before capturing.
+        </p>
+        <h2 id="scroll">Capture a scrolling page</h2>
+        <p>
+          Press <kbd>⌥⇧4</kbd> and select the scrolling content. Scroll down
+          with some overlap between views. The preview grows beside the
+          selection. If it stops growing, scroll back until the images overlap
+          and continue more slowly. Click the checkmark or press the shortcut
+          again to finish.
+        </p>
+        <h2 id="batch">Turn screenshots into a walkthrough</h2>
+        <p>
+          In History choose Select, pick your screenshots and choose Create
+          Walkthrough. Reorder the steps, add captions and export a multipage
+          PDF, composite PNG or Markdown with images. Choose Compare with two
+          images to inspect differences.
+        </p>
+        <p>
+          <a href="https://github.com/Niklex21/still#the-screenshot-workflow"
+            >Full reference and keyboard shortcuts →</a
+          >
+        </p>
+      </main>
+      <footer class="foot">
+        <a class="brand" href="../">Still</a>
+        <div>
+          <a href="https://github.com/Niklex21/still/blob/main/docs/privacy.md"
+            >Privacy</a
+          ><a href="https://github.com/Niklex21/still/blob/main/LICENSE"
+            >MIT license</a
+          ><a
+            href="https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1"
+            >Release notes</a
+          ><a href="https://github.com/Niklex21/still/issues/new/choose"
+            >Report a bug</a
+          >
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

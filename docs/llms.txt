@@ -1,0 +1,13 @@
+# Still for Mac
+
+> Still is a free, MIT-licensed screenshot app for macOS 14 or later. Capture a region, window, main screen or scrolling area, drag a capture from its floating shelf, add editable markup, and search the local library using OCR.
+
+- [Official site and preview download](https://niklex21.github.io/still/)
+- [Install and user guide](https://niklex21.github.io/still/guide/): permissions, default shortcuts, drag and drop, markup, History and walkthroughs.
+- [Product fact sheet](https://niklex21.github.io/still/launch-kit/fact-sheet.md): system requirements and feature availability.
+- [Launch films and transcripts](https://niklex21.github.io/still/launch-kit/#transcript)
+- [Full technical reference](https://github.com/Niklex21/still#readme)
+- [Privacy and local storage](https://github.com/Niklex21/still/blob/main/docs/privacy.md)
+- [Releases and checksums](https://github.com/Niklex21/still/releases)
+
+The public preview is unnotarized. The universal DMG supports Intel and Apple Silicon. No account is required. OCR uses Apple Vision locally; optional AI-generated image descriptions have additional hardware and OS requirements. Still has no cloud image hosting. Usage counts are opt-in.
