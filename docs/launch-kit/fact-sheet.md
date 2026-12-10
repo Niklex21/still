@@ -16,7 +16,7 @@
 | Batch work | Compare two captures or export an ordered walkthrough to PNG, PDF or Markdown |
 | Privacy | Screenshots and edits stay local until shared. Optional aggregate action counts are off by default. |
 
-Official site: https://niklex21.github.io/still/
+Official site: https://still-for-mac.alekseynikanov-21.chatgpt.site/
 
 Source and issue tracker: https://github.com/Niklex21/still
 

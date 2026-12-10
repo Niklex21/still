@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://still-for-mac.alekseynikanov-21.chatgpt.site/sitemap.xml

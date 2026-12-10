@@ -2,9 +2,9 @@
 
 **A completely free, local screenshot tool for Mac.** Capture a detail, mark it up and drag it into another app. Still keeps the next few screenshots on a floating shelf and makes older captures searchable on your Mac. No account or subscription.
 
-[**Download for Mac**](https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg) · [Website](https://niklex21.github.io/still/) · [First five minutes](https://niklex21.github.io/still/guide/) · [Watch the tour](https://niklex21.github.io/still/launch-kit/)
+[**Download for Mac**](https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg) · [Website](https://still-for-mac.alekseynikanov-21.chatgpt.site/) · [First five minutes](https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/) · [Watch the tour](https://still-for-mac.alekseynikanov-21.chatgpt.site/launch-kit/)
 
-[![Still’s native editor with a numbered feedback pin on a coastal field guide](docs/launch-kit/social-card.jpg)](https://niklex21.github.io/still/)
+[![Still’s native editor with a numbered feedback pin on a coastal field guide](docs/launch-kit/social-card.jpg)](https://still-for-mac.alekseynikanov-21.chatgpt.site/)
 
 ## Download
 
@@ -35,7 +35,7 @@ Prefer to inspect and compile it yourself? Follow [Build and install](#build-and
 | --- | --- | --- |
 | [![Three screenshots on the shelf](docs/launch-kit/shelf-detail.jpg)](docs/launch-kit/shelf.png) | [![Numbered feedback on a map](docs/launch-kit/editor-detail.jpg)](docs/launch-kit/editor.png) | [![History with local screenshot thumbnails](docs/launch-kit/history-detail.jpg)](docs/launch-kit/library.png) |
 
-[Capture and share](https://niklex21.github.io/still/guide/#shelf) · [Annotate and extract text](https://niklex21.github.io/still/guide/#markup) · [Find a screenshot](https://niklex21.github.io/still/guide/#history) · [Launch materials](docs/launch-kit/)
+[Capture and share](https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/#shelf) · [Annotate and extract text](https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/#markup) · [Find a screenshot](https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/#history) · [Launch materials](docs/launch-kit/)
 
 ## Requirements
 
