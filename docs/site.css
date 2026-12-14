@@ -149,7 +149,7 @@ h2 { font-size: clamp(46px, 6.2vw, 98px) }
 }
 .grip span {
   display: grid; place-items: center; width: 72%; height: clamp(7px, .85cqw, 12px);
-  border-radius: 20px; background: #767f878c; border: 1px solid #ffffffbf;
+  border-radius: 20px; background: #767f878c;
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   transition: height .28s var(--ease), background .18s, width .28s var(--ease);
 }
