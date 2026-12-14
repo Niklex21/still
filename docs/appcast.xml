@@ -3,6 +3,15 @@
     <channel>
         <title>Still</title>
         <item>
+            <title>1.3.0</title>
+            <pubDate>Mon, 14 Dec 2026 13:20:06 -0800</pubDate>
+            <sparkle:fullReleaseNotesLink>https://github.com/Niklex21/still/releases/tag/v1.3.0-preview.1</sparkle:fullReleaseNotesLink>
+            <sparkle:version>37</sparkle:version>
+            <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Niklex21/still/releases/download/v1.3.0-preview.1/Still-1.3.0-preview.1-universal.dmg" length="6929856" type="application/octet-stream" sparkle:edSignature="9tpnCoCKzZQlEGDmWTZ1SpkhhBbQ4jqHjX2lPp3pux0Ypx/vC+gIAXgn5Ma6HACwJjB855THH7IBLfWNWkgDBg=="/>
+        </item>
+        <item>
             <title>1.2.0</title>
             <pubDate>Mon, 16 Nov 2026 12:34:40 -0800</pubDate>
             <sparkle:fullReleaseNotesLink>https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1</sparkle:fullReleaseNotesLink>
@@ -19,16 +28,6 @@
             <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/Niklex21/still/releases/download/v1.1.0-preview.2/Still-1.1.0-preview.2-universal.dmg" length="6063204" type="application/octet-stream" sparkle:edSignature="Vh5pkPfK1NeCbCZ78VSgzQkDiE7Cnl/NDrtZ2cV2jlsSBdIY/6pHjx1oiCQvq4JjEj3pOruA339JV5EJg28bCw=="/>
-        </item>
-        <item>
-            <title>1.1.0</title>
-            <pubDate>Sun, 08 Nov 2026 21:17:04 -0800</pubDate>
-            <link>https://github.com/Niklex21/still</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/Niklex21/still/releases/tag/v1.1.0-preview.1</sparkle:fullReleaseNotesLink>
-            <sparkle:version>5</sparkle:version>
-            <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure sparkle:edSignature="8PGY5iPTFiRByf4fV5n0u622IXVk8UTD1rysfKvPqxf1bvCNNDCCQvZ9juWiA8FQeXBYdBPHf0nnGQxPfQugCQ==" url="https://github.com/Niklex21/still/releases/download/v1.1.0-preview.1/Still-1.1.0-preview.1-universal.dmg" length="5046682" type="application/octet-stream"/>
         </item>
     </channel>
 </rss>

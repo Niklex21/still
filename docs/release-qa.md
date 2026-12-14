@@ -53,12 +53,16 @@ Do these in an approved desktop session or on a spare Mac. These are **not impli
 
 ## Current release pass
 
-The release-readiness branch is undergoing these checks. Do not treat this document as a signed-off checklist. Record observed counts, CI run, source commit, DMG checksum, tested OS/architecture, model availability, and remaining manual gates in the PR/release notes. The developer's running app is not replaced during automated testing.
+Each entry records what was actually tested for that build. The release manifest includes the source commit, workflow run, supported architectures and DMG checksum. The checklist above covers additional manual tests.
 
 ### 2026-12-14 · 1.3.0 Preview 1, build 37
 
 - **Local automation** — 62 Swift tests and 351 debug checks passed. Tested the date preview with both sets of actions, including live changes, saved preferences and a compact shelf. The sharing preset keeps its saved value and limits the width of a copy without enlarging a small image.
-- **Compatibility** — The [runner check](https://github.com/Niklex21/still/actions/runs/49393386490) passed for build 36 on Apple silicon and Intel. The release manifest links the separate run for build 37. The Intel job runs the mounted app on macOS 15. The macOS 14 deployment target still needs a real macOS 14 test.
+- **Packaged app** — Downloaded the [release](https://github.com/Niklex21/still/releases/tag/v1.3.0-preview.1) and matched its DMG, checksum and manifest against the staged files. The mounted DMG and copied bundle matched all 184 entries in the build. All 353 optimized native checks, the visual search pipeline and the real model test passed on Apple silicon. The bundled Raycast extension passed typechecking, five tests, its production build and the dependency audit.
+- **Compatibility** — [GitHub’s release checks](https://github.com/Niklex21/still/actions/runs/49394846187) built both architectures and ran the CI package on an Intel macOS 15 runner. [CodeQL](https://github.com/Niklex21/still/actions/runs/49394846241) passed.
+- **Updates** — Verified the DMG against the Sparkle public key from build 31. A one-byte change failed verification. An isolated copy of the build 31 updater recognized build 37, the URL and file size. This checks discovery and signature verification. A complete in-app installation over the prior public preview still needs a manual run.
+- **Installed development build** — Verified screen access and capture of Still’s own test window after updating in place. Confirmed the existing library IDs, login setting and custom shortcuts persisted. Toggled **Hide date** in the live Controls preview, checked both layouts and restored the original preference.
+- **Remaining manual checks** — Clean first-install permission prompts, macOS 14, multi-display capture, a physical trackpad swipe and cross-app transfers from the final DMG.
 
 ### 2026-12-14 · Local candidate, build 36
 

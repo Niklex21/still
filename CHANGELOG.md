@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.3.0 Preview 1
+## [1.3.0 Preview 1](https://github.com/Niklex21/still/releases/tag/v1.3.0-preview.1)
 
-Build 37 · December 14, 2026
+Released December 14, 2026 (build 37).
 
 ### Getting started
 

@@ -80,16 +80,17 @@
         <article class="reader">
           <section id="install">
             <h2>Install Still.</h2>
-            <p>Still runs on Apple silicon and Intel Macs with macOS 14 or later. The <a href="https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1">current preview</a> is free and open source. You can also <a href="https://github.com/Niklex21/still#build-and-install">build it yourself</a>.</p>
-            <a class="download" href="https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg" aria-describedby="release-info"><img src="../assets/icons/apple.svg" width="25" height="25" alt="">Download for Mac</a>
-            <p id="release-info">1.2 Preview 1 · Universal DMG · Unnotarized</p>
+            <p>Still runs on Apple silicon and Intel Macs with macOS 14 or later. The <a href="https://github.com/Niklex21/still/releases/tag/v1.3.0-preview.1">current preview</a> is free and open source. You can also <a href="https://github.com/Niklex21/still#build-and-install">build it yourself</a>.</p>
+            <a class="download" href="https://github.com/Niklex21/still/releases/download/v1.3.0-preview.1/Still-1.3.0-preview.1-universal.dmg" aria-describedby="release-info"><img src="../assets/icons/apple.svg" width="25" height="25" alt="">Download for Mac</a>
+            <p id="release-info">1.3 Preview 1 · Universal DMG · Unnotarized</p>
             <ol>
               <li>Open the disk image, drag Still to <strong>Applications</strong> and open it from there.</li>
-              <li>Apple hasn’t notarized this preview, so macOS may block it. Check the <a href="https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1">source and checksum</a>. Only if you trust the download, choose <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security. <a href="https://support.apple.com/en-us/102445">Apple’s guidance</a></li>
-              <li>Choose <strong>Capture Region</strong> in Still’s menu. Allow Still in <a href="https://support.apple.com/guide/mac-help/mchld6aa7d23/mac">Screen &amp; System Audio Recording</a> under Privacy &amp; Security. Reopen Still if asked.</li>
+              <li>Apple hasn’t notarized this preview, so macOS may block it. Check the <a href="https://github.com/Niklex21/still/releases/tag/v1.3.0-preview.1">source and checksum</a>. Only if you trust the download, choose <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security. <a href="https://support.apple.com/en-us/102445">Apple’s guidance</a></li>
+              <li>Choose <strong>Use Defaults</strong> to start quickly or <strong>Customize</strong> to pick your shortcuts, shelf and login preferences.</li>
+              <li>Allow Still in <a href="https://support.apple.com/guide/mac-help/mchld6aa7d23/mac">Screen &amp; System Audio Recording</a> under Privacy &amp; Security. Reopen Still if asked.</li>
             </ol>
-            <p>Quick Start shows your current shortcuts. Press Return or Escape to close it. You can reopen it from Help.</p>
-            <p>To change settings, click Still’s viewfinder icon in the Mac menu bar and choose <strong>Settings…</strong>. It stays there after you close the last window.</p>
+            <p>Choose <strong>Take a Screenshot</strong> to try it. You can skip setup and reopen it from <strong>Help → Quick Start</strong> any time.</p>
+            <p>Press <kbd>⌘,</kbd> in Still to open Settings, or click the gear next to Library search. After you close the last window, Still’s viewfinder icon stays in the Mac menu bar.</p>
           </section>
           <section id="shelf">
             <h2>Capture and share.</h2>
@@ -107,7 +108,10 @@
               <div><dt>Dismiss a preview and keep it in History</dt><dd><kbd>⌘⌫</kbd></dd></div>
               <div><dt>Move the screenshot and original to Trash immediately</dt><dd><kbd>⌥⌘⌫</kbd></dd></div>
             </dl>
-            <p>Hold Option over a preview to see more actions. You can change these defaults in <strong>Settings → Shortcuts</strong>.</p>
+            <p>Swipe sideways on a trackpad to tuck the shelf away. Change its size, corner and direction in <strong>Settings → Shelf</strong>.</p>
+            <p>In <strong>Settings → Controls</strong>, click a corner of the sample image to change its action. Select <strong>Holding ⌥ Option</strong> for the other four. The shortcut recorder adds Option for you, so pressing <kbd>K</kbd> records <kbd>⌥K</kbd>. Press Escape to cancel.</p>
+            <p>Toggle <strong>Hide date</strong> to preview the shelf with or without a timestamp. Turn off <strong>Show keyboard shortcuts</strong> to hide the hints. The keys still work.</p>
+            <p>By default, <kbd>⌘C</kbd> copies a PNG up to 1,600 px wide. Smaller images keep their size. Use <kbd>⌥⌘C</kbd> for full resolution, or change <strong>Copy for Sharing</strong> in Controls.</p>
           </section>
           <section id="markup">
             <h2>Mark it up.</h2>
@@ -116,6 +120,7 @@
               <a href="../assets/screenshots/editor.png?v=sky1"><img src="../assets/editor.webp" loading="lazy" width="1730" height="1496" alt="The pen tool in Still’s editor with a red circle around a radio button"></a>
               <figcaption>Choose Select to move or resize a saved mark. Double-click a pin or text to change its wording.</figcaption>
             </figure>
+            <p>Click the photo icon to change the background of this screenshot. You can also remove the frame from a new window capture. Older images with the frame already saved into the PNG keep that frame.</p>
             <p>Choose <strong>Select Text</strong> and drag across the words you need. To copy all recognized text from a preview, hover and press <kbd>⌥⌘E</kbd>.</p>
             <p>Use <strong>Redact</strong> to cover private details. Check suggested redactions for anything missed, then inspect the exported image before sharing. The original and editable base stay in your local library.</p>
             <a class="text-link" href="../#markup">Try markup in your browser <img src="../assets/icons/arrow-up-right.svg" alt=""></a>
@@ -130,7 +135,7 @@
             <p>Even a photo with no text can turn up in a search. In the <a href="../#features">demo</a>, typing “red wildflowers” finds a photo Still described as “a group of red poppies against a blue sky.”</p>
             <p>To try this, open <strong>Settings → Search</strong> and turn on <strong>Analyze images locally</strong>. Still generates descriptions on your Mac using Apple Intelligence. This requires a supported vision model on macOS 27 or later. Choose <strong>Show Description</strong> to review an image.</p>
             <p>In History, enable <strong>Smart Search</strong> under <strong>Filters</strong> to match related English phrases. Text recognition works without Apple Intelligence.</p>
-            <p>For a capture you want to keep out of History, choose <strong>Private Region</strong> before taking it.</p>
+            <p>For a capture you want to keep out of History, choose <strong>Private Region</strong> before taking it. A purple lock marks the selection, floating preview and stack.</p>
           </section>
           <section id="raycast">
             <h2>Still for Raycast.</h2>
@@ -156,7 +161,7 @@
           </section>
           <section id="batch">
             <h2>Make a walkthrough.</h2>
-            <p>Open History, choose <strong>Select</strong>, pick your screenshots and click <strong>Create Walkthrough</strong>. Put the steps in order and add captions. Save the project to edit it again later.</p>
+            <p>Open the Library, choose <strong>Select</strong>, pick your screenshots and click <strong>New Walkthrough…</strong>. Put the steps in order and add captions. Save the project to edit it again later.</p>
             <p>Export a single PNG, a PDF with a page for each step or a Markdown folder with the images. To inspect two versions, choose <strong>Compare</strong> and drag the divider. To export both in one image, choose <strong>Side by Side</strong>.</p>
           </section>
           <section id="share">
