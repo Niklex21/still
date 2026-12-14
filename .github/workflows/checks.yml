@@ -78,9 +78,9 @@ jobs:
             dist/*.dmg.sha256
           retention-days: 7
   compatibility:
-    name: Packaged app on macOS 15
+    name: Packaged app on macOS 15 (Intel)
     needs: native
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -89,6 +89,7 @@ jobs:
           path: preview
       - name: Verify and test mounted app
         run: |
+          test "$(uname -m)" = x86_64
           cd preview
           shasum -a 256 -c ./*.dmg.sha256
           mkdir mounted
@@ -101,7 +102,7 @@ jobs:
           mounted/Still.app/Contents/MacOS/Still --visual-search-self-test
   raycast:
     name: Raycast typecheck, tests, build, and audit
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 10
     defaults:
       run:
