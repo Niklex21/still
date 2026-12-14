@@ -217,6 +217,28 @@ enum ReleaseReadinessSelfTest {
         try snapshot("privacy",PrivacySettings(store: store, preferences: preferences),CGSize(width: 580,height: 570))
         try snapshot("controls",HoverControlsSettings(preferences: preferences, shortcuts: quickKeys),CGSize(width: 580,height: 570))
         try snapshot("controls-option", HoverControlsSettings(preferences: preferences, shortcuts: quickKeys, option: true), CGSize(width: 580, height: 572))
+        let sampleSize = CGSize(width: 354, height: 182)
+        let sampleControls = preferences.controls
+        for option in [false, true] {
+            let name = option ? "option" : "standard"
+            let controls = HoverControlsSettings(preferences: preferences, shortcuts: quickKeys, option: option)
+            preferences.controls.hideDate = true
+            try snapshot("date-hidden-\(name)", controls.preview, sampleSize)
+            preferences.controls.hideDate = false
+            try snapshot("date-visible-\(name)", controls.preview, sampleSize)
+            try expect(Data(contentsOf: output.appendingPathComponent("date-hidden-\(name).png")) !=
+                       Data(contentsOf: output.appendingPathComponent("date-visible-\(name).png")),
+                       "Hide date changes the sample image itself in \(name) mode")
+        }
+        try expect(!CapturePreferences(defaults: defaults).controls.hideDate, "Hover date preference persists")
+        try snapshot("controls-time", HoverControlsSettings(preferences: preferences, shortcuts: quickKeys, option: true),
+                     CGSize(width: 580, height: 770))
+        preferences.controls.buttonSize = 40
+        let tiny = ShelfInteraction()
+        tiny.pointer(over: a.id, inside: true)
+        try snapshot("hover-date-small", ShelfThumbnail(store: store, item: a, expanded: false, interaction: tiny),
+                     ShelfPreferences.Size.small.card)
+        preferences.controls = sampleControls
         try snapshot("shelf-settings", ShelfSettings(preferences: preferences), CGSize(width: 580,height: 500))
         interaction.present(expanded: true,manuallyOpened: true)
         try snapshot("history-shelf",ShelfView(store: store,interaction: interaction),CGSize(width: 760,height: 210))

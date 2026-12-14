@@ -68,6 +68,18 @@ final class ReleaseReadinessTests: XCTestCase {
         let ignored = try ImageDifference.compare(first,fixture(changed: true),options: options)
         XCTAssertEqual(ignored.changedPixels,0)
     }
+    func testSharingWidthAppliesOnlyToWideImagesAndPreservesSavedPreference() throws {
+        let preset = try XCTUnwrap(SharingPreset(rawValue: "chat"))
+        let copy = preset.options(pixelScale: 2)
+        let wide = try copy.dimensions(width: 3200, height: 2000)
+        let tall = try copy.dimensions(width: 840, height: 2800)
+        XCTAssertEqual([wide.0, wide.1], [1600, 1000])
+        XCTAssertEqual([tall.0, tall.1], [840, 2800])
+        XCTAssertEqual(copy.format, .png)
+        XCTAssertNil(preset.byteLimit)
+        XCTAssertEqual(Set(SharingPreset.allCases.map(\.explanation)).count, SharingPreset.allCases.count)
+    }
+
     func testSharingPresetsEncodeWithoutUpscalingAndRespectBudget() throws {
         let source = fixture()
         let retina = try SharingImage.prepare(source,preset: .screenSize,pixelScale: 2)

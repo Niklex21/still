@@ -2,7 +2,7 @@
 
 ## 1.3.0 Preview 1
 
-Build 36 · December 14, 2026
+Build 37 · December 14, 2026
 
 ### Getting started
 
@@ -16,6 +16,8 @@ Build 36 · December 14, 2026
 - Swipe sideways over a preview to tuck the shelf away without losing the queue. Restore it with the handle or **⌥⇧−**.
 - Choose preview size, starting corner and growth direction in **Settings → Shelf**.
 - Click any corner of the sample screenshot in **Settings → Controls** to assign an action. Switch to **Holding ⌥ Option** to configure the other four. The recorder adds ⌥ for you, so pressing K records ⌥K. Hide shortcut hints without disabling the keys.
+- **Hide date** now updates the sample immediately in both layouts. When the time is visible, it sits between the lower actions.
+- **Copy for Sharing** explains each size. The former “Chat-ready” option is now **Up to 1,600 px wide**. It shrinks only wider images and leaves the original alone.
 - A purple lock distinguishes private captures during selection, on previews and in the stack. Timestamps are easier to read on busy images.
 
 ### Capture, markup and search

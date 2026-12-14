@@ -175,7 +175,7 @@ struct HoverControlsSettings: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var preview: some View {
+    var preview: some View {
         ZStack {
             if let image = StillBrand.samples.first {
                 Image(nsImage: image).resizable().scaledToFill().frame(width: 354, height: 182).clipped().accessibilityHidden(true)
@@ -184,13 +184,23 @@ struct HoverControlsSettings: View {
             VStack {
                 HStack { cornerButton(.topLeft); Spacer(); cornerButton(.topRight) }
                 Spacer()
-                HStack { cornerButton(.bottomLeft); Spacer(); cornerButton(.bottomRight) }
+                HStack(alignment: .bottom) {
+                    cornerButton(.bottomLeft)
+                    Spacer()
+                    if !preferences.controls.hideDate {
+                        ShelfTimestamp(date: Calendar.current.date(bySettingHour: 9, minute: 41, second: 0, of: .now) ?? .now)
+                            .transition(.opacity)
+                    }
+                    Spacer()
+                    cornerButton(.bottomRight)
+                }
             }.padding(12)
         }
         .frame(width: 354, height: 182)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: selected)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: preferences.controls.hideDate)
         .frame(maxWidth: .infinity)
     }
 
@@ -244,13 +254,14 @@ struct HoverControlsSettings: View {
             Section("On hover") {
                 Toggle("Show keyboard shortcuts", isOn: Binding(get: { preferences.controls.hideShortcuts != true },
                                                                set: { preferences.controls.hideShortcuts = !$0 }))
+                Toggle("Hide date", isOn: $preferences.controls.hideDate)
                 Slider(value: $preferences.controls.buttonSize, in: 28...40, step: 2) { Text("Button size") }
                 Slider(value: $preferences.controls.dimming, in: 0.1...0.6) { Text("Dim screenshot") }
-                Toggle("Hide date", isOn: $preferences.controls.hideDate)
             }
             Section("Quick sharing") {
                 Picker("Copy for Sharing", selection: $preferences.sharingPreset) { ForEach(SharingPreset.allCases) { Text($0.title).tag($0) } }
-                Text("Preserves the original. Destination apps may re-encode pasted images.").font(.caption).foregroundStyle(.secondary)
+                Text(preferences.sharingPreset.explanation).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Button("Restore Controls") { shortcuts.cancelRecording(); preferences.controls = HoverControls() }
         }.formStyle(.grouped)

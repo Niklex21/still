@@ -593,6 +593,44 @@ private struct OlderScreenshotStack: View {
     }
 }
 
+/// The same badge is used by the shelf and the interactive Settings sample.
+struct ShelfTimestamp: View {
+    let date: Date
+    var isPrivate = false
+    var needsAttention = true
+
+    static func label(for date: Date) -> String {
+        if Calendar.current.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
+        return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    }
+
+    @ViewBuilder private var markers: some View {
+        if isPrivate { Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(.purple) }
+        if needsAttention { Circle().fill(Color.accentColor).frame(width: 5, height: 5) }
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                markers
+                Text(Self.label(for: date))
+            }.padding(.horizontal, 7).fixedSize()
+            // Keep even the smallest preview usable with both 40 pt actions.
+            VStack(spacing: 1) {
+                if isPrivate || needsAttention { HStack(spacing: 3) { markers } }
+                if !Calendar.current.isDateInToday(date) { Text(date.formatted(.dateTime.month(.abbreviated).day())) }
+                Text(date.formatted(date: .omitted, time: .shortened))
+            }.padding(.horizontal, 4)
+        }
+        .font(.system(size: 10, weight: .medium)).monospacedDigit()
+        .lineLimit(1).minimumScaleFactor(0.65)
+        .padding(.vertical, 3)
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.75), in: RoundedRectangle(cornerRadius: 9))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 struct ShelfThumbnail: View {
     @ObservedObject var store: CaptureStore
     let item: Capture
@@ -626,21 +664,15 @@ struct ShelfThumbnail: View {
                         interaction.endDragging()
                     }).padding(expanded ? 3 : 0)
             }
-            VStack {
-                Spacer()
-                HStack {
-                    HStack(spacing: 4) {
-                        if item.isPrivate { Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(.purple) }
-                        if item.needsAttention { Circle().fill(Color.accentColor).frame(width: 5, height: 5) }
-                        Text(timestamp).font(.system(size: 10, weight: .medium)).monospacedDigit()
-                    }
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(Color(nsColor: .windowBackgroundColor).opacity(0.75), in: Capsule())
-                    .background(.regularMaterial, in: Capsule())
-                    Spacer()
-                }
-            }.padding(6).opacity(hover && preferences.controls.hideDate ? 0 : 1).allowsHitTesting(false)
             ScreenshotActionOverlay(store: store, item: item, hover: hover, interaction: interaction, pinned: pinned, inHistory: interaction.manuallyOpened && !pinned)
+            if !hover || !preferences.controls.hideDate {
+                ShelfTimestamp(date: item.createdAt, isPrivate: item.isPrivate, needsAttention: item.needsAttention)
+                    .padding(.horizontal, hover ? preferences.controls.buttonSize + 8 : 6)
+                    .padding(.bottom, 6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hover ? .bottom : .bottomLeading)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay { if item.isPrivate { PrivateOutline() } }
@@ -669,10 +701,7 @@ struct ShelfThumbnail: View {
         }
         .accessibilityElement(children: .contain).accessibilityLabel("\(item.isPrivate ? "Private capture" : item.title), \(timestamp)")
     }
-    var timestamp: String {
-        if Calendar.current.isDateInToday(item.createdAt) { return item.createdAt.formatted(date: .omitted, time: .shortened) }
-        return item.createdAt.formatted(.dateTime.month(.abbreviated).day().hour().minute())
-    }
+    var timestamp: String { ShelfTimestamp.label(for: item.createdAt) }
 }
 
 func actionLabel(_ action: ScreenshotAction, item: Capture, inHistory: Bool = false, hints: Bool = true) -> String {

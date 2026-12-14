@@ -4,12 +4,21 @@ import CoreGraphics
 public enum SharingPreset: String, Codable, CaseIterable, Identifiable {
     case original, screenSize, chat, underTwoMB
     public var id: String { rawValue }
+    private static let sharingWidth = 1600
     public var title: String {
         switch self {
-        case .original: return "Original"
+        case .original: return "Full size"
         case .screenSize: return "Screen size · 1×"
-        case .chat: return "Chat-ready · 1600 px"
-        case .underTwoMB: return "File under 2 MB"
+        case .chat: return "Up to 1,600 px wide"
+        case .underTwoMB: return "JPEG under 2 MB"
+        }
+    }
+    public var explanation: String {
+        switch self {
+        case .original: return "Copies a PNG at full resolution, including your edits."
+        case .screenSize: return "Copies a PNG at 1×. A Retina screenshot taken at 2× is half as wide and tall."
+        case .chat: return "Copies a PNG. Only images wider than 1,600 px shrink. Your original stays untouched."
+        case .underTwoMB: return "Compresses a JPEG for the clipboard, resizing it if needed. Transparency becomes white."
         }
     }
     public func options(pixelScale: Double?) -> ExportOptions {
@@ -17,7 +26,7 @@ public enum SharingPreset: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .original: break
         case .screenSize: options.scale = 1 / max(1, min(4, pixelScale ?? 1))
-        case .chat: options.maxWidth = 1600
+        case .chat: options.maxWidth = Self.sharingWidth
         case .underTwoMB: options.maxWidth = 2000; options.format = .jpeg; options.quality = 0.88
         }
         return options

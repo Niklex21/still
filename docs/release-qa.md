@@ -55,7 +55,12 @@ Do these in an approved desktop session or on a spare Mac. These are **not impli
 
 The release-readiness branch is undergoing these checks. Do not treat this document as a signed-off checklist. Record observed counts, CI run, source commit, DMG checksum, tested OS/architecture, model availability, and remaining manual gates in the PR/release notes. The developer's running app is not replaced during automated testing.
 
-### 2026-12-14 · 1.3.0 Preview 1, build 36
+### 2026-12-14 · 1.3.0 Preview 1, build 37
+
+- **Local automation** — 62 Swift tests and 351 debug checks passed. Tested the date preview with both sets of actions, including live changes, saved preferences and a compact shelf. The sharing preset keeps its saved value and limits the width of a copy without enlarging a small image.
+- **Compatibility** — The [runner check](https://github.com/Niklex21/still/actions/runs/49393386490) passed for build 36 on Apple silicon and Intel. The release manifest links the separate run for build 37. The Intel job runs the mounted app on macOS 15. The macOS 14 deployment target still needs a real macOS 14 test.
+
+### 2026-12-14 · Local candidate, build 36
 
 - **Local automation** — 61 Swift tests, 342 native checks in debug and 344 in the optimized universal app passed on Apple silicon. The controlled visual search pipeline and real on-device model checks passed. The extension passed typechecking, five tests, a distribution build and a dependency audit with zero open advisories.
 - **Setup and shortcuts** — Exercised both setup paths with isolated preferences. Checked the four standard corners and four Option corners, recording a single key, adding extra modifiers, handling conflicts, Escape, Delete, persistence after reload and hiding shortcut hints. Geometry tests cover 24 combinations of preview size, corner and growth direction. Swipe checks use simulated input.
