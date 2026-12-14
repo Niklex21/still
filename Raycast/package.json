@@ -1,7 +1,7 @@
 {
   "name": "still-screenshots",
   "title": "Still",
-  "description": "Find your local screenshots by visual content, name, and text, preview, copy, annotate, and capture.",
+  "description": "Capture screenshots into Still’s floating shelf, search your local library and reopen screenshots to edit their markup.",
   "icon": "icon.png",
   "author": "alex",
   "license": "MIT",

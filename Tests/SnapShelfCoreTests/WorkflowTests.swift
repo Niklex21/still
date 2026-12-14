@@ -2,6 +2,53 @@ import XCTest
 @testable import SnapShelfCore
 
 final class WorkflowTests: XCTestCase {
+    func testIndependentOptionActionsAndLegacyDefaults() throws {
+        let legacy = #"{"topLeft":"dismiss","topRight":"pin","bottomLeft":"edit","bottomRight":"copySharing","buttonSize":34,"dimming":0.4,"hideDate":false}"#
+        var controls = try JSONDecoder().decode(HoverControls.self, from: Data(legacy.utf8))
+        let keys = ShortcutBindings.defaults()
+        XCTAssertEqual(controls.buttonSize, 34)
+        XCTAssertNil(controls.hideShortcuts)
+        XCTAssertEqual(ActionCorner.allCases.map { controls.action(at: $0, holdingOption: true, bindings: keys) },
+                       [.trash, .upload, .copyText, .copy])
+        let actions: [ScreenshotAction] = [.history, .save, .reveal, .none]
+        controls.bottomLeft = .none
+        controls.hideShortcuts = true
+        for (corner, action) in zip(ActionCorner.allCases, actions) { controls.setAlternate(action, at: corner) }
+        let saved = try JSONDecoder().decode(HoverControls.self, from: JSONEncoder().encode(controls))
+        XCTAssertEqual(saved, controls)
+        XCTAssertEqual(ActionCorner.allCases.map { saved.action(at: $0, holdingOption: true, bindings: keys) }, actions)
+        XCTAssertEqual(ActionCorner.allCases.map { saved.action(at: $0, holdingOption: false, bindings: keys) },
+                       [.dismiss, .pin, .none, .copySharing])
+        controls.setAlternate(nil, at: .topRight)
+        XCTAssertEqual(controls.action(at: .topRight, holdingOption: true, bindings: keys), .upload)
+    }
+
+    func testShelfDirectionsAlwaysGrowIntoScreen() throws {
+        var layout = ShelfPreferences()
+        XCTAssertEqual(layout.size.card, CGSize(width: 152, height: 108))
+        XCTAssertEqual(layout.corner, .bottomLeft)
+        XCTAssertEqual(layout.direction, "Right")
+        for corner in ActionCorner.allCases {
+            layout.corner = corner
+            for vertical in [true, false] {
+                layout.vertical = vertical
+                XCTAssertEqual(layout.direction, vertical ? (corner.top ? "Down" : "Up") : (corner.right ? "Left" : "Right"))
+                XCTAssertEqual(layout.reversed, ["Up","Left"].contains(layout.direction))
+                XCTAssertEqual(try JSONDecoder().decode(ShelfPreferences.self, from: JSONEncoder().encode(layout)), layout)
+            }
+        }
+    }
+
+    func testOnlyContentWindowsAreEligibleForSelfCapture() {
+        let area = CGRect(x: 2,y: 2,width: 16,height: 16)
+        let windows = [ScrollCaptureLayout.WindowTarget(processID: 20, frame: area, windowID: 1),
+                       .init(processID: 20, frame: area, layer: 3, windowID: 2),
+                       .init(processID: 20, frame: area, windowID: 3),
+                       .init(processID: 21, frame: area, windowID: 4)]
+        XCTAssertEqual(ScrollCaptureLayout.targetWindow(region: area, windows: windows, ownProcess: 20)?.windowID, 4)
+        XCTAssertEqual(ScrollCaptureLayout.targetWindow(region: area, windows: windows, ownProcess: 20, includedWindowIDs: [2,3])?.windowID, 3)
+    }
+
     func testEditableDocumentAndLegacyLibraryRoundTrip() throws {
         var capture = Capture(title: "Example", width: 400, height: 200)
         let legacy = try JSONDecoder().decode(Capture.self, from: JSONEncoder().encode(capture))

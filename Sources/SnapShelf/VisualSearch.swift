@@ -129,11 +129,13 @@ struct VisualSearchSettings: View {
                 Toggle("Analyze images locally", isOn: $preferences.visualSearchEnabled)
                 Text("Find images by what's in them, as well as their text. Nothing leaves this Mac.")
                     .font(.caption).foregroundStyle(.secondary)
-                Label(preferences.visualSearchEnabled ? store.visualAvailability.explanation : "Analysis paused", systemImage: store.visualAvailability.isReady ? "checkmark.shield" : "info.circle")
-                    .font(.callout).foregroundStyle(.secondary)
+                if preferences.visualSearchEnabled {
+                    Label(store.visualAvailability.explanation, systemImage: store.visualAvailability.isReady ? "checkmark.shield" : "info.circle")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
             Section("Library") {
-                LabeledContent("Images analyzed", value: "\(store.captures.filter(\.hasVisualIndex).count) of \(store.captures.count)")
+                LabeledContent("Images analyzed", value: "\(store.history.filter(\.hasVisualIndex).count) of \(store.history.count)")
                 if store.visualIndexingID != nil {
                     HStack { ProgressView().controlSize(.small); Text("Analyzing in background…").foregroundStyle(.secondary) }
                 } else if !preferences.visualSearchEnabled {

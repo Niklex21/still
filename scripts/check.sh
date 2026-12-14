@@ -2,6 +2,8 @@
 # Runs isolated tests. Does not launch the app UI or access your capture library.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 scripts/check-site.py
+for script in docs/{site,pages,markup}.js; do node --check "$script"; done
 export CLANG_MODULE_CACHE_PATH="$PWD/.build/module-cache"
 export SWIFTPM_MODULECACHE_OVERRIDE="$PWD/.build/module-cache"
 mkdir -p .build/qa-snapshots

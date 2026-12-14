@@ -16,6 +16,36 @@ enum ReleaseReadinessSelfTest {
         defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite); clipboard.releaseGlobally() }
         let preferences = CapturePreferences(defaults: defaults); preferences.visualSearchEnabled = false
         let store = try CaptureStore(root: root, preferences: preferences, startVisualIndexing: false, pasteboard: clipboard)
+        let delegate = AppDelegate()
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            let bundle = Bundle.main
+            try expect(bundle.object(forInfoDictionaryKey: "CFBundleIconName") as? String == "AppIcon" &&
+                       bundle.url(forResource: "Assets", withExtension: "car") != nil,
+                       "The packaged app registers its layered Dock icon")
+            let fallback = bundle.url(forResource: "AppIcon", withExtension: "icns")
+            try expect(bundle.object(forInfoDictionaryKey: "CFBundleIconFile") as? String == "AppIcon" &&
+                       fallback.flatMap { NSImage(contentsOf: $0) }?.isValid == true,
+                       "The packaged app also has a decodable icon for earlier macOS releases")
+        }
+        try expect(AppDelegate.opensWindowAtLaunch(login: false, background: false, openingURLs: false),
+                   "Opening Still normally presents a window even when the queue is empty")
+        try expect(!AppDelegate.opensWindowAtLaunch(login: true, background: false, openingURLs: false) &&
+                   !AppDelegate.opensWindowAtLaunch(login: false, background: true, openingURLs: false) &&
+                   !AppDelegate.opensWindowAtLaunch(login: false, background: false, openingURLs: true),
+                   "Login, background and Raycast launches do not present an unrelated Library window")
+        try expect(!delegate.applicationShouldTerminateAfterLastWindowClosed(NSApp),
+                   "Closing the last window leaves capture shortcuts running")
+        let menu = delegate.makeMainMenu()
+        let settings = menu.items.first?.submenu?.item(withTitle: "Settings…")
+        try expect(settings?.target === delegate && settings?.action == #selector(AppDelegate.settingsAction) &&
+                   settings?.keyEquivalent == "," && settings?.keyEquivalentModifierMask == .command,
+                   "The Still application menu routes Command-comma to Settings")
+        let toolbar = NSToolbar(identifier: "Still.Test.Library")
+        let gearID = NSToolbarItem.Identifier("settings")
+        let gear = delegate.toolbar(toolbar, itemForItemIdentifier: gearID, willBeInsertedIntoToolbar: true)
+        try expect(delegate.toolbarDefaultItemIdentifiers(toolbar).contains(gearID) && gear?.image != nil &&
+                   gear?.target === delegate && gear?.action == settings?.action && gear?.label == "Settings",
+                   "Library toolbar includes a visible Settings gear wired to the same action")
         let context = CGContext(data: nil,width: 800,height: 500,bitsPerComponent: 8,bytesPerRow: 0,space: CGColorSpace(name: CGColorSpace.sRGB)!,bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.setFillColor(NSColor.systemIndigo.cgColor); context.fill(CGRect(x: 0,y: 0,width: 800,height: 500))
         context.setFillColor(NSColor.white.cgColor); context.fill(CGRect(x: 60,y: 70,width: 680,height: 360))
@@ -97,7 +127,14 @@ enum ReleaseReadinessSelfTest {
         canvas.beginInlineEditing(canvas.state.marks[0]); canvas.inlineField?.stringValue = "Canceled"; canvas.finishInlineEditing(commit: false)
         try expect(canvas.state.marks.first?.text == "Inline feedback", "Escape cancels inline changes without overwriting text")
         canvas.undo(nil); try expect(canvas.state.marks.isEmpty, "Inline text creation supports undo")
-        canvas.redo(nil); editor.save()
+        func centerIsWhite(_ image: CGImage) -> Bool {
+            guard let color = NSBitmapImageRep(cgImage: image).colorAt(x: image.width / 2, y: image.height / 2)?.usingColorSpace(.sRGB) else { return false }
+            return color.redComponent > 0.95 && color.greenComponent > 0.95 && color.blueComponent > 0.95 && color.alphaComponent > 0.99
+        }
+        canvas.redo(nil)
+        try expect(centerIsWhite(canvas.render()), "The editor decodes the synthetic white center")
+        editor.save()
+        try expect(centerIsWhite(canvas.render()), "Saving cannot evict the source pixels from the open editor")
         try expect(store.captures.first { $0.id == a.id }?.editDocument?.annotations.first?.text == "Inline feedback", "Inline annotations remain editable after saving")
         var callbacks: [Bool] = []
         let countdown = CaptureCountdown(seconds: 3,screen: nil) { callbacks.append($0) }
@@ -130,10 +167,28 @@ enum ReleaseReadinessSelfTest {
         try expect(testStats.request(for: .imageAdded) == nil, "Withdrawing consent stops new requests")
         let report = URLComponents(url: StillSupport.bugReport, resolvingAgainstBaseURL: false)!
         try expect(report.host == "github.com" && report.path == "/Niklex21/still/issues/new" && Set(report.queryItems!.map(\.name)) == ["template", "version"], "Bug reporting opens an editable version-only form")
-        try snapshot("quick-start", GettingStarted(shortcuts: GlobalShortcutManager(defaults: defaults), usage: testStats, settings: {}, done: {}), CGSize(width: 420, height: 380))
-        let guide = QuickStartWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 380),
-                                     styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        guide.isReleasedWhenClosed = false
+        let setup = SetupSession(defaults: defaults, services: .init(hasAccess: { false }, requestAccess: { false },
+            openPrivacy: {}, loginStatus: { .enabled }, setLogin: { _ in }, openLoginItems: {}))
+        let quickKeys = GlobalShortcutManager(defaults: defaults)
+        let quickStart = GettingStarted(shortcuts: quickKeys, usage: testStats, setup: setup, done: {}, tryCapture: {})
+        let guideSize = NSHostingView(rootView: quickStart).fittingSize
+        try expect(guideSize.width == GettingStarted.width && guideSize.height < 700, "Quick Start and consent fit a small Mac display")
+        try snapshot("quick-start", quickStart, guideSize)
+        setup.go(to: .shortcuts)
+        try snapshot("quick-keys", quickStart, guideSize)
+        setup.go(to: .access)
+        try snapshot("quick-access", quickStart, guideSize)
+        setup.askForAccess()
+        try snapshot("quick-retry", quickStart, guideSize)
+        try snapshot("background", WindowAppearanceSettings(preferences: preferences, root: store.disk.root), CGSize(width: 585, height: 510))
+        try snapshot("settings", SettingsView(store: store, shortcuts: quickKeys, preferences: preferences, setup: setup), CGSize(width: 790, height: 566))
+        let guidePage = MacShortcutGuide(manager: quickKeys)
+        let keyboardSize = NSHostingView(rootView: guidePage).fittingSize
+        try expect(keyboardSize.width <= GettingStarted.width && keyboardSize.height < GettingStarted.height, "Mac shortcut guide fits inside the setup window")
+        try snapshot("mac-key-guide", guidePage, keyboardSize)
+        let guide = QuickStartWindow(setup: quickStart)
+        guide.contentView?.layoutSubtreeIfNeeded()
+        try expect(guide.contentView?.bounds.size == guideSize, "The welcome art fills the title bar without adding a second top inset")
         var closed = false
         let observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: guide,
                                                                queue: nil) { _ in closed = true }
@@ -149,11 +204,20 @@ enum ReleaseReadinessSelfTest {
             try snapshot(name, hoverOverlay.presentation(optionHeld: held), CGSize(width: 152, height: 108))
         }
         try expect(Data(contentsOf: output.appendingPathComponent("hover-normal.png")) != Data(contentsOf: output.appendingPathComponent("hover-option.png")), "Holding Option changes the rendered hover controls")
+        store.filter = "edited"
+        try expect(store.filtered.contains { $0.id == a.id } && store.filtered.allSatisfy { $0.editDocument != nil && !$0.isPrivate },
+                   "Edited shows only saved markup and never private screenshots")
+        store.filter = "pinned"
+        try expect(store.filtered.contains { $0.id == b.id } && store.filtered.allSatisfy { $0.isPinned && !$0.isPrivate },
+                   "Pinned shows only floating references from history")
+        store.filter = "all"
         try snapshot("library",LibraryView(store: store),CGSize(width: 1080,height: 720))
         try snapshot("editor",EditorView(model: editor.model, item: a, store: store, controller: editor),CGSize(width: 1000,height: 700))
         try snapshot("export",ExportView(item: a,store: store),CGSize(width: 470,height: 510))
         try snapshot("privacy",PrivacySettings(store: store, preferences: preferences),CGSize(width: 580,height: 570))
-        try snapshot("controls",HoverControlsSettings(preferences: preferences),CGSize(width: 580,height: 570))
+        try snapshot("controls",HoverControlsSettings(preferences: preferences, shortcuts: quickKeys),CGSize(width: 580,height: 570))
+        try snapshot("controls-option", HoverControlsSettings(preferences: preferences, shortcuts: quickKeys, option: true), CGSize(width: 580, height: 572))
+        try snapshot("shelf-settings", ShelfSettings(preferences: preferences), CGSize(width: 580,height: 500))
         interaction.present(expanded: true,manuallyOpened: true)
         try snapshot("history-shelf",ShelfView(store: store,interaction: interaction),CGSize(width: 760,height: 210))
         let batch = WalkthroughModel(items: [b,c],store: store); batch.mode = "compare"
@@ -162,6 +226,73 @@ enum ReleaseReadinessSelfTest {
         try expect(batch.difference?.changedPixels == 0,"Compare computes identical captures without false differences")
         // Capture the comparison layout independently of whether there are changes.
         try snapshot("compare",ComparisonView(model: batch),CGSize(width: 700,height: 600))
+        // Exercise the same inspector, canvas and file lease paths used in real saves.
+        var frame = WindowAppearance(); frame.background = .solid; frame.colorHex = "FF0000"; frame.padding = 0.1; frame.shadow = false
+        let before = preferences.window
+        try canvas.applyBackground(frame)
+        try expect(canvas.render().width == 960 && canvas.render().height == 660 && canvas.state.contentOrigin == CGPoint(x: 80, y: 80),
+                   "Adding a frame keeps the native pixel dimensions inside equal padding")
+        try expect(canvas.state.marks.first?.points.first == CGPoint(x: 100,y: 100) && preferences.window == before,
+                   "Changing one screenshot leaves its annotations and global preferences intact")
+        canvas.undo(nil)
+        try expect(canvas.render().width == 800 && canvas.state.background == nil, "Undo removes only the new frame")
+        canvas.redo(nil)
+        canvas.changeCrop(CGRect(x: 50,y: 60,width: 600,height: 320))
+        try expect(canvas.render().width == 720 && canvas.render().height == 440 && canvas.renderContent().width == 600 &&
+                   canvas.state.contentOrigin == CGPoint(x: 10,y: 0), "Frames surround cropped pixels while OCR sees only the content")
+        try expect(centerIsWhite(canvas.render()) && centerIsWhite(canvas.renderContent()), "The cropped screenshot remains opaque and intact on a colored background")
+        try snapshot("frame-inspector", BackgroundInspector(canvas: canvas), CGSize(width: 300,height: 405))
+        try snapshot("editor-framed", EditorView(model: editor.model, item: a, store: store, controller: editor), CGSize(width: 950,height: 640))
+        editor.save()
+        let savedFrame = try store.disk.load().first { $0.id == a.id }!
+        let reopen = try EditorController(item: savedFrame, store: store)
+        let reopened = reopen.model.canvas!
+        try expect(reopened.state.background?.style == frame && reopened.state.marks.first?.text == "Inline feedback" &&
+                   reopened.render().width == 720 && reopened.state.image.width == 800, "Reopening a framed edit restores unflattened source, crop and annotations")
+        frame.background = .image; frame.imagePath = "/fixture-do-not-persist"
+        try reopened.applyBackground(frame, photo: image); reopen.save()
+        try expect(centerIsWhite(reopened.render()) && centerIsWhite(Imaging.load(store.disk.url(a))),
+                   "Replacing an open edit twice preserves the image in the editor and exported PNG")
+        let photoItem = try store.disk.load().first { $0.id == a.id }!
+        let photoEditor = try EditorController(item: photoItem, store: store)
+        try expect(photoEditor.model.canvas.state.background?.photo?.width == 800 && photoItem.editDocument?.background?.imagePath == nil &&
+                   !String(contentsOf: store.disk.indexURL).contains("fixture-do-not-persist"), "A custom picture is scoped to the edit without indexing the source path")
+        let photoFile = store.disk.baseURL(photoItem, filename: photoItem.editDocument!.photoFilename)
+        try photoEditor.model.canvas.applyBackground(nil); photoEditor.save()
+        try expect(!FileManager.default.fileExists(atPath: photoFile.path) && photoEditor.model.canvas.render().width == 600,
+                   "Removing the frame keeps the crop and removes its old photo file")
+        photoEditor.window?.close(); reopen.window?.close()
+        frame.background = .gradient; frame.imagePath = nil
+        let initial = try ShotBackground.composite(image, style: frame, photo: nil)
+        let windowItem = try store.add(initial, title: "Window", originalWindow: (Imaging.png(image),frame))
+        let windowEditor = try EditorController(item: windowItem, store: store)
+        frame.background = .transparent
+        try windowEditor.model.canvas.applyBackground(frame)
+        try expect(windowEditor.model.canvas.render().width == initial.width && windowEditor.model.canvas.state.image.width == 800,
+                   "Replacing a new window background never stacks another frame on top")
+        windowEditor.save()
+        let openedWindow = try EditorController(item: store.disk.load().first { $0.id == windowItem.id }!, store: store)
+        try openedWindow.model.canvas.applyBackground(nil)
+        try expect(openedWindow.model.canvas.render().width == 800 && openedWindow.model.canvas.render().height == 500,
+                   "After save and reopen the raw window pixels are recoverable")
+        openedWindow.model.dirty = false; openedWindow.window?.close(); windowEditor.window?.close()
+        store.dismissCurrentPreviews()
+        let privateShot = try store.add(image, title: "Private fixture", privateCapture: true)
+        _ = try store.add(image); _ = try store.add(image, privateCapture: true); _ = try store.add(image)
+        try expect(store.compactShelf.older.first?.id == privateShot.id && !store.history.contains(where: \.isPrivate),
+                   "A private shot can sit in the overflow stack without entering history")
+        interaction.present(expanded: false)
+        try snapshot("private-stack", ShelfView(store: store, interaction: interaction), CGSize(width: 656, height: 164))
+        preferences.shelf.corner = .topRight; preferences.shelf.vertical = true; preferences.shelf.size = .small
+        preferences.controls.hideShortcuts = true
+        preferences.controls.setAlternate(.save, at: .topRight)
+        let loaded = CapturePreferences(defaults: defaults)
+        try expect(loaded.shelf == preferences.shelf && loaded.controls == preferences.controls, "Shelf layout, hidden hints and Option overrides survive a preference reload")
+        try snapshot("vertical-stack", ShelfView(store: store, interaction: interaction), CGSize(width: 174, height: 468))
+        try snapshot("no-hints", hoverOverlay.presentation(optionHeld: false), CGSize(width: 152, height: 108))
+        try expect(Data(contentsOf: output.appendingPathComponent("no-hints.png")) != Data(contentsOf: output.appendingPathComponent("hover-normal.png")),
+                   "Switching off keyboard hints changes the actual overlay")
+        store.clearPrivateCaptures()
         editor.model.dirty = false; editor.window?.close()
         return checks
     }

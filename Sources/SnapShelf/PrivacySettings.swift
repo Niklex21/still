@@ -6,7 +6,8 @@ struct PrivacySettings: View {
     var body: some View {
         Form {
             Section("Private captures") {
-                Text("Private Region captures stay out of History, OCR indexing, and image analysis. They use temporary local files for drag and drop; those files are cleaned after handling or when Still quits.").font(.callout).foregroundStyle(.secondary)
+                Label("Private Region", systemImage: "lock.fill").font(.headline).foregroundStyle(.purple)
+                Text("Look for the purple lock on the shelf. Private shots skip History, text indexing and image analysis. Still clears temporary files after use or when you quit.").font(.callout).foregroundStyle(.secondary)
                 Button("Capture Private Region…") { AppDelegate.shared?.privateRegionAction() }
             }
             Section("History retention") {

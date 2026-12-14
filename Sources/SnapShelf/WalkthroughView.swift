@@ -171,7 +171,16 @@ final class WalkthroughController: NSWindowController, NSWindowDelegate {
         switch alert.runModal() { case .alertFirstButtonReturn: return model.saveProject(); case .alertSecondButtonReturn: return true; default: return false }
     }
     func windowWillClose(_ notification: Notification) { Self.windows.removeAll { $0 === self } }
-    static func show(items: [Capture], store: CaptureStore, project: Walkthrough? = nil) { AppDelegate.shared?.clearHoverTarget(); let c = WalkthroughController(items: items, store: store, project: project); windows.append(c); NSApp.activate(ignoringOtherApps: true); c.showWindow(nil); c.window?.makeKeyAndOrderFront(nil) }
+    static func show(items: [Capture], store: CaptureStore, project: Walkthrough? = nil, compare: Bool = false) {
+        AppDelegate.shared?.clearHoverTarget()
+        let controller = WalkthroughController(items: items, store: store, project: project)
+        if compare && items.count == 2 {
+            controller.model.mode = "compare"
+            controller.model.project.layout = "compare"
+        }
+        windows.append(controller)
+        AppDelegate.shared?.presentAppWindow(controller.window)
+    }
 }
 struct WalkthroughView: View {
     @ObservedObject var model: WalkthroughModel

@@ -11,7 +11,31 @@ final class SelectionPanel: NSPanel {
     override func performClose(_ sender: Any?) { onCancel?() }
 }
 
+enum CaptureWindows {
+    static func overlays(in windows: [NSWindow]) -> [NSWindow] {
+        windows.filter { $0.isVisible && $0 is ShelfPanel }
+    }
+    // ScreenCaptureKit excludes our overlays, including controls that appear
+    // after a scrolling stream starts. Explicitly allow ordinary Still windows.
+    static func contentIDs(in windows: [NSWindow]) -> Set<CGWindowID> {
+        Set(windows.compactMap { window in
+            guard window.isVisible, !(window is NSPanel), window.styleMask.contains(.titled),
+                  window.windowNumber > 0 else { return nil }
+            return CGWindowID(window.windowNumber)
+        })
+    }
+    static func filter(display: SCDisplay, content: SCShareableContent) -> SCContentFilter {
+        let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+        return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: exceptions(in: content))
+    }
+    private static func exceptions(in content: SCShareableContent) -> [SCWindow] {
+        let included = contentIDs(in: NSApp.windows)
+        return content.windows.filter { included.contains($0.windowID) }
+    }
+}
+
 final class RegionSelector {
+    let privateCapture: Bool
     var panels: [NSPanel] = []
     let completion: (CGRect?) -> Void
     let instructions: String
@@ -23,18 +47,17 @@ final class RegionSelector {
     var selectedProcessID: Int32?
     var selectedWindowID: CGWindowID?
     let minimumSize: CGFloat
-    init(instructions: String = "Select scrolling content · Drag a region · Esc to cancel", minimumSize: CGFloat = 2, completion: @escaping (CGRect?) -> Void) { self.instructions = instructions; self.minimumSize = minimumSize; self.completion = completion }
+    init(privateCapture: Bool = false, instructions: String = "Select scrolling content · Drag a region · Esc to cancel", minimumSize: CGFloat = 2, completion: @escaping (CGRect?) -> Void) { self.privateCapture = privateCapture; self.instructions = instructions; self.minimumSize = minimumSize; self.completion = completion }
     func start() {
         freezeTask = Task { @MainActor in
             let screens = NSScreen.screens
             var backgrounds: [CGDirectDisplayID: CGImage] = [:]
             if let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) {
-                let ownApplications = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
                 for display in content.displays {
                     guard !Task.isCancelled else { return }
                     let scale = screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == display.displayID }?.backingScaleFactor ?? 1
                     let config = SCStreamConfiguration(); config.width = Int(CGFloat(display.width) * scale); config.height = Int(CGFloat(display.height) * scale); config.showsCursor = false
-                    let filter = SCContentFilter(display: display, excludingApplications: ownApplications, exceptingWindows: [])
+                    let filter = CaptureWindows.filter(display: display, content: content)
                     if let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) { backgrounds[display.displayID] = image }
                 }
             }
@@ -62,6 +85,7 @@ final class RegionSelector {
             if let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber, let background = backgrounds[id.uint32Value] {
                 view.backgroundImage = NSImage(cgImage: background, size: screen.frame.size)
             }
+            view.privateCapture = privateCapture
             view.instructions = instructions; view.minimumSize = minimumSize
             view.selection = { [weak self] local in
                 guard let self else { return }
@@ -73,7 +97,7 @@ final class RegionSelector {
                     let global = local.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY)
                     let mainTop = NSScreen.screens.first?.frame.maxY ?? 0
                     let rect = CGRect(x: global.minX, y: mainTop - global.maxY, width: global.width, height: global.height)
-                    let target = ScrollCaptureLayout.targetWindow(region: rect,windows: windows,ownProcess: ProcessInfo.processInfo.processIdentifier)
+                    let target = ScrollCaptureLayout.targetWindow(region: rect,windows: windows,ownProcess: ProcessInfo.processInfo.processIdentifier, includedWindowIDs: CaptureWindows.contentIDs(in: NSApp.windows))
                     self.selectedProcessID = target?.processID
                     if let target, target.windowID != 0, target.frame.contains(rect) { self.selectedWindowID = target.windowID }
                     self.finish(rect)
@@ -100,6 +124,7 @@ final class RegionSelector {
 final class SelectionView: NSView {
     var backgroundImage: NSImage?
     var minimumSize: CGFloat = 2
+    var privateCapture = false
     var instructions = "Select scrolling content · Drag a region · Esc to cancel"
     var selection: ((CGRect?) -> Void)?
     var start: CGPoint?
@@ -129,33 +154,41 @@ final class SelectionView: NSView {
         if let start, let end {
             shade.appendRect(CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)))
         }
-        NSColor.black.withAlphaComponent(0.18).setFill(); shade.fill()
+        let violet = NSColor(srgbRed: 0.35, green: 0.20, blue: 0.69, alpha: 1)
+        (privateCapture ? violet.withAlphaComponent(0.20) : NSColor.black.withAlphaComponent(0.18)).setFill()
+        shade.fill()
         if start == nil && !instructions.isEmpty {
             let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white]
             let title = instructions as NSString
             let size = title.size(withAttributes: attributes)
-            let badge = NSRect(x: bounds.midX - size.width / 2 - 8, y: bounds.maxY - 63, width: size.width + 16, height: size.height + 8)
-            NSColor.black.withAlphaComponent(0.65).setFill()
-            NSBezierPath(roundedRect: badge, xRadius: 6, yRadius: 6).fill()
-            title.draw(at: CGPoint(x: badge.minX + 8, y: badge.minY + 4), withAttributes: attributes)
+            let iconWidth: CGFloat = privateCapture ? 18 : 0
+            let width = size.width + 26 + iconWidth
+            let badge = NSRect(x: bounds.midX - width / 2, y: bounds.maxY - 72, width: width, height: size.height + 13)
+            (privateCapture ? violet : NSColor.black.withAlphaComponent(0.65)).setFill()
+            NSBezierPath(roundedRect: badge, xRadius: 15, yRadius: 15).fill()
+            if privateCapture, let lock = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(hierarchicalColor: .white)) {
+                lock.draw(in: CGRect(x: badge.minX + 12, y: badge.midY - 7, width: 13, height: 14))
+            }
+            title.draw(at: CGPoint(x: badge.minX + 13 + iconWidth, y: badge.minY + 7), withAttributes: attributes)
         }
         if let start, let end {
             let rect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
             let pixel = 1 / (window?.backingScaleFactor ?? 1)
-            NSColor.black.withAlphaComponent(0.65).setStroke()
+            (privateCapture ? violet : NSColor.black.withAlphaComponent(0.65)).setStroke()
             let outer = NSBezierPath(rect: rect.insetBy(dx: -pixel, dy: -pixel))
-            outer.lineWidth = pixel
+            outer.lineWidth = privateCapture ? 3 : pixel
             outer.stroke()
             NSColor.white.setStroke()
             let inner = NSBezierPath(rect: rect)
             inner.lineWidth = pixel
             inner.stroke()
             let scale = window?.backingScaleFactor ?? 1
-            let label = "\(Int(rect.integral.width * scale)) × \(Int(rect.integral.height * scale))" as NSString
+            let label = "\(privateCapture ? "Private  ·  " : "")\(Int(rect.integral.width * scale)) × \(Int(rect.integral.height * scale))" as NSString
             let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white]
             let size = label.size(withAttributes: attributes)
             let badge = CGRect(x: min(max(3,end.x + 12),bounds.maxX - size.width - 15), y: min(max(3,end.y - size.height - 14),bounds.maxY - size.height - 8), width: size.width + 12, height: size.height + 6)
-            NSColor.black.withAlphaComponent(0.72).setFill()
+            (privateCapture ? violet : NSColor.black.withAlphaComponent(0.72)).setFill()
             NSBezierPath(roundedRect: badge, xRadius: 4, yRadius: 4).fill()
             label.draw(at: CGPoint(x: badge.minX + 6, y: badge.minY + 3), withAttributes: attributes)
         }

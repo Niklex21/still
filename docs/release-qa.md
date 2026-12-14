@@ -10,6 +10,7 @@ Run `./scripts/check.sh`. It uses temporary libraries and a named clipboard; it 
 | --- | --- |
 | Images and scrolling | Every-pixel overlap offsets, stitching, orientation, window framing, limits, readable drag-provider files |
 | Queue | Current three plus older pending stack; success/cancellation; no backfill; close dismisses all; handled/viewed images do not return on next capture; unread count |
+| Setup | Fresh preferences, login opt-out and approval, permission denial and relaunch, shortcut switching and restore, explicit dismissal, menu and gear, offscreen SwiftUI layouts |
 | Interaction | Hover suppression during scroll, stationary stack-edge resize loop, layout exit guard, manual-open persistence, automatic-empty hiding |
 | Editor | Editable round trips, crop/revert, undo/redo, opaque redaction + OCR, save rollback, unchanged-save no-op, inline commit/cancel, zoom anchor and Retina pixel scale |
 | OCR/search | Real Vision words and positions, source/date/tag filters, literal retrieval, local semantic synonyms when available |
@@ -39,6 +40,9 @@ Do these in an approved desktop session or on a spare Mac. These are **not impli
 - Region/window/main-screen capture; Esc cancellation; repeat region after display removal; delayed capture/cancel; confirm focus returns to the original app.
 - Window wallpaper framing on Retina and external displays; repeat region on displays with negative coordinates.
 - Manual and optional automatic scrolling on browser/document content, including sticky headers and reaching the end.
+- Open a new installation with an empty library. Test Skip and Escape, each Back action, shortcut recording, launch at login, screen access denial, macOS relaunch and the first capture. Check that usage sharing stays off. Replay Quick Start from Help.
+- On a test account check the optional Mac shortcut switch, first with one key still owned by macOS, then with both keys released. Restore the previous keys in Still and turn the Mac shortcuts back on.
+- Open the Library while a pin is visible. Check the application menu, ⌘, and toolbar gear. Confirm the Dock icon leaves when the last normal window closes. Try recent apps, pinned and edited filters, both thumbnail sizes, and Select → Compare.
 - Capture while all windows are closed; launch at login; shortcut conflicts and custom recording; verify an explicit Quit stops capture.
 - Move shelf/pins across displays; stack hover without movement; scroll while hovered; corner buttons and keyboard actions; close/delete semantics in queue versus History.
 - Drop into Finder, a message composer, browser upload target, and back into Still; cancel a drag; check a destination can read a private dropped file.
@@ -50,6 +54,27 @@ Do these in an approved desktop session or on a spare Mac. These are **not impli
 ## Current release pass
 
 The release-readiness branch is undergoing these checks. Do not treat this document as a signed-off checklist. Record observed counts, CI run, source commit, DMG checksum, tested OS/architecture, model availability, and remaining manual gates in the PR/release notes. The developer's running app is not replaced during automated testing.
+
+### 2026-12-14 · 1.3.0 Preview 1, build 36
+
+- **Local automation** — 61 Swift tests, 342 native checks in debug and 344 in the optimized universal app passed on Apple silicon. The controlled visual search pipeline and real on-device model checks passed. The extension passed typechecking, five tests, a distribution build and a dependency audit with zero open advisories.
+- **Setup and shortcuts** — Exercised both setup paths with isolated preferences. Checked the four standard corners and four Option corners, recording a single key, adding extra modifiers, handling conflicts, Escape, Delete, persistence after reload and hiding shortcut hints. Geometry tests cover 24 combinations of preview size, corner and growth direction. Swipe checks use simulated input.
+- **Capture and markup** — Verified the installed app can capture its own titled window while excluding a floating panel covering it. The opt-in command below reads a 24-point synthetic patch. It needs existing screen permission, skips the real library and saves no screenshots. Checked editable background changes, crop and repeated saves against synthetic source pixels.
+- **In-place update** — Verified the local signing identity, screen access, login preference, Library IDs and background process after closing the Library. Opened Settings with ⌘, and verified the Option recorder and cancellation there.
+- **Still to verify on hardware** — A fresh download with a clean permission state, upgrading an earlier public preview, a physical trackpad swipe, Intel execution, macOS 14, multiple displays and cross-app transfers on the final download remain separate checks.
+
+```sh
+/Applications/Still.app/Contents/MacOS/Still --self-capture-test
+```
+
+### 2026-12-14 · Build 33 local candidate
+
+- **Automated** — 58 Swift tests, 280 native checks, the controlled visual-search pipeline and the on-device model test passed on Apple silicon. Repeated the native and image-search suites against the optimized bundle. The sample chart, edited shape and app icon were searchable. The Raycast extension passed five tests, type-checking and a distribution build. The lockfile audit returned zero known vulnerabilities.
+- **Interactive fixtures** — Exercised real SwiftUI controls inside isolated windows using sample data. Checked custom shortcut recording and cancellation, persistence, Back, Skip, access recovery, and the first saved screenshot with the shelf on and off. Login and permission services were simulated. Verified Library navigation, favorites and two-item selection. All 19 application lifecycle checks passed in an unlocked session, including real foreground focus, application-menu dispatch, the toolbar gear, status item, Settings link, reopen and background transitions.
+- **Packaging** — Both arm64 and x86_64 target macOS 14. The locally signed universal bundle satisfied the previous installation’s signature requirement. The private test DMG passed checksum, read-only mount, Applications link, copy-out, code signature and full file comparison checks.
+- **Installed app** — Reopened Library, opened Settings from the gear and ⌘, and verified existing screen access, launch at login and shortcut registration. Replayed Quick Start including Back, shortcut recording and cancellation, and the optional macOS shortcut sheet. Opened a private region selection and canceled it. Closing all windows left Still running. Verified library IDs and shortcut, shelf and login preferences after the in-place upgrade.
+- **Transfer fixture** — A local browser file input received the test PNG with matching dimensions, byte length and SHA-256. This check used the test file directly.
+- **Pending** — Verify an actual login, global shortcut conflicts, a completed first capture with fresh permissions, live cross-app drop, paste and chooser workflows, and a fresh download and update from the previous public build on the actual distribution artifact. This internal DMG is not a public release.
 
 ### 2026-11-07 local evidence
 

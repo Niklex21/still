@@ -12,6 +12,11 @@ enum SelfTest {
         func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
             guard condition() else { throw Failure(description: message) }; checks += 1; print("PASS \(message)")
         }
+        if CommandLine.arguments.contains("--editor-only") {
+            let count = try ReleaseReadinessSelfTest.run()
+            print("EDITOR TEST PASSED: \(count) checks")
+            return
+        }
         var selectionCallbacks = 0
         let cancelled = RegionSelector { _ in selectionCallbacks += 1 }
         cancelled.finish(nil)
@@ -37,6 +42,24 @@ enum SelfTest {
         let top = color(rendered, 20, 20), bottom = color(rendered, 20, 380)
         try expect(top.redComponent > 0.9 && top.blueComponent < 0.1, "Rendering preserves top orientation")
         try expect(bottom.blueComponent > 0.9 && bottom.redComponent < 0.1, "Rendering preserves bottom orientation")
+        let keys = MarkTool.allCases.map(\.key)
+        try expect(Set(keys).count == keys.count && keys.allSatisfy { $0.count == 1 }, "Every editor tool has a distinct single-key shortcut")
+        if let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                     windowNumber: 0, context: nil, characters: "n", charactersIgnoringModifiers: "n",
+                                     isARepeat: false, keyCode: UInt16(kVK_ANSI_N)) {
+            canvas.keyDown(with: key)
+        }
+        try expect(model.tool == .pin && model.status == MarkTool.pin.hint, "N switches to numbered pins and updates the drawing hint")
+        canvas.choose(.arrow)
+        canvas.state.marks = [Mark(tool: .arrow, points: [CGPoint(x: 100, y: 200), CGPoint(x: 340, y: 200)], color: .red, width: 16)]
+        let arrow = NSBitmapImageRep(cgImage: try canvas.render())
+        func isInk(_ x: Int) -> Bool {
+            guard let sample = arrow.colorAt(x: x, y: 200) else { return false }
+            return sample.redComponent > 0.9 && sample.greenComponent < 0.1 && sample.blueComponent < 0.1
+        }
+        try expect((96...337).allSatisfy(isInk), "An arrow is continuous from the round tail through the head")
+        try expect(!isInk(342) && !isInk(90), "An arrow stops at its tip without a protruding cap")
+        canvas.state.marks = []
         canvas.checkpoint()
         canvas.state.marks.append(Mark(tool: .redact, points: [CGPoint(x: 100, y: 120), CGPoint(x: 250, y: 220)], color: .red, width: 5))
         canvas.changed()
@@ -337,6 +360,45 @@ enum SelfTest {
                    Set(store.shelf.map(\.id)) == Set(queuedBefore + [newCapture.id]),
                    "The shelf shortcut restores all queued captures including the newest")
         testPanel.orderOut(nil)
+        var swipe = ShelfSwipe()
+        swipe.move(dx: 25, dy: 2, time: 10)
+        try expect(!swipe.finish(time: 10.4, cancelled: false) && swipe.offset == 0, "A short swipe springs back to the intact queue")
+        swipe.move(dx: 2, dy: 30, time: 1); swipe.move(dx: 160, dy: 0, time: 1.1)
+        try expect(!swipe.finish(time: 1.2, cancelled: false), "A vertical scroll stays locked out of minimize")
+        swipe.move(dx: 94, dy: 0, time: 10)
+        try expect(!swipe.finish(time: 10.2, cancelled: true), "Cancellation always restores the shelf")
+        swipe.move(dx: 80, dy: 0, time: 12); swipe.move(dx: -64, dy: 0, time: 12.2)
+        try expect(!swipe.finish(time: 12.4, cancelled: false), "Reversing a swipe restores the shelf")
+        swipe.move(dx: -36, dy: 2, time: 4)
+        try expect(swipe.finish(time: 4.12, cancelled: false), "A deliberate left flick minimizes")
+        swipe.move(dx: 86, dy: 7, time: 5)
+        try expect(swipe.finish(time: 5.8, cancelled: false), "A deliberate right swipe minimizes")
+        let contentWindow = NSWindow(contentRect: CGRect(origin: .zero,size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        contentWindow.alphaValue = 0; contentWindow.isReleasedWhenClosed = false
+        contentWindow.orderBack(nil); testPanel.orderBack(nil)
+        try expect(CaptureWindows.contentIDs(in: [testPanel, contentWindow]) == [CGWindowID(contentWindow.windowNumber)],
+                   "Still keeps ordinary content windows in captures and excludes pins and floating overlays")
+        CaptureWindows.overlays(in: [testPanel,contentWindow]).forEach { $0.orderOut(nil) }
+        try expect(contentWindow.isVisible && !testPanel.isVisible, "Only temporary controls disappear while taking a screenshot of Still")
+        contentWindow.close(); testPanel.orderOut(nil)
+        var layout = ShelfPreferences()
+        for corner in ActionCorner.allCases {
+            layout.corner = corner
+            for vertical in [true,false] {
+                layout.vertical = vertical
+                for card in ShelfPreferences.Size.allCases {
+                    layout.size = card
+                    let tiny = ShelfLayout.minimizedSize(recentCount: 1, hasOlder: false, layout: layout)
+                    let full = ShelfLayout.minimizedSize(recentCount: 3, hasOlder: true, layout: layout)
+                    let start = PanelPlacement.shelfFrame(size: tiny, screen: display, origin: nil, corner: corner)
+                    let end = PanelPlacement.shelfFrame(size: full, screen: display, origin: nil, corner: corner)
+                    try expect(display.contains(end) && end.contains(start) && (vertical ? tiny.width == full.width : tiny.height == full.height)
+                              && (corner.right ? start.maxX == end.maxX : start.minX == end.minX)
+                              && (corner.top ? start.maxY == end.maxY : start.minY == end.minY),
+                               "Shelf stays anchored at \(corner.title) growing \(layout.direction) · \(card.rawValue)")
+                }
+            }
+        }
         let defaultShelf = PanelPlacement.shelfFrame(size: size, screen: display, origin: nil)
         let defaultPin = PanelPlacement.pinFrame(size: size, screen: display, anchor: nil, depth: 0)
         let stackedPin = PanelPlacement.pinFrame(size: size, screen: display, anchor: nil, depth: 1)
@@ -372,6 +434,7 @@ enum SelfTest {
         catch is Failure { throw Failure(description: "Failed-save test did not fail") } catch {}
         try expect(queue.captures.first(where: { $0.id == failedExport.id })!.onShelf, "A failed save cannot consume a waiting screenshot")
         checks += try WorkflowSelfTest.run()
+        checks += try SetupSelfTest.run()
         checks += try ReleaseReadinessSelfTest.run()
         checks += try ScrollingSelfTest.run()
         print("SELF-TEST PASSED: \(checks) checks")

@@ -160,7 +160,14 @@ enum VisualSearchSelfTest {
         let edited = store.captures.first(where: { $0.id == chart.id })!
         print("MODEL SHAPE: \(edited.visualSearchText)")
         try expect(edited.matches("red circle"), "Real analysis recognizes the edited shape")
-        let iconURL = Bundle.main.resourceURL!.appendingPathComponent("AppIcon.png")
+        var iconURL = Bundle.main.resourceURL!.appendingPathComponent("AppIcon.icns")
+        #if DEBUG
+        if !FileManager.default.fileExists(atPath: iconURL.path) {
+            // SwiftPM's command-line executable has no application resources.
+            iconURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/StillIcon.png")
+        }
+        #endif
         let icon = try store.add(Imaging.load(iconURL), title: "Sample B")
         try await wait("real icon analysis", seconds: 60) { store.captures.first(where: { $0.id == icon.id })?.hasVisualIndex == true || !store.visualFailures.isEmpty }
         let iconCapture = store.captures.first(where: { $0.id == icon.id })!

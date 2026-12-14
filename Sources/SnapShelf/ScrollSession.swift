@@ -128,22 +128,28 @@ final class ScrollCapture {
         startTask?.cancel()
         Task { @MainActor [weak self] in
             guard let self else { return }; await self.source.stop()
-            self.worker.async { [weak self] in
-                guard let self else { return }
-                let prepared = Result { () -> (CGImage,Data,CGImage) in
-                    guard let image = self.stitcher?.result else { throw Imaging.ImageError.invalid }
-                    return (image,try Imaging.png(image),try Imaging.thumbnail(image))
-                }
-                DispatchQueue.main.async {
-                    guard self.progress.phase == .finishing, !self.completed else { return }
-                    do {
-                        let (image,png,thumbnail) = try prepared.get()
-                        try self.store.add(image,title: "Scrolling capture \(Date().formatted(date: .abbreviated,time: .shortened))",metadata: self.metadata,encodedPNG: png,thumbnail: thumbnail)
-                        self.progress.phase = .finished; self.closeWindows(); self.completeOnce()
-                    } catch {
-                        self.store.error = error.localizedDescription; self.progress.phase = .failed
-                        self.progress.warning = true; self.progress.message = "Couldn’t save. Try Finish again."
-                    }
+            self.prepareOutput()
+        }
+    }
+
+    // Queue the final encode behind any in-flight stitch. Only the completion
+    // on the main queue may publish a result or change the capture UI.
+    private func prepareOutput() {
+        worker.async { [weak self] in
+            guard let self else { return }
+            let prepared = Result { () -> (CGImage,Data,CGImage) in
+                guard let image = self.stitcher?.result else { throw Imaging.ImageError.invalid }
+                return (image,try Imaging.png(image),try Imaging.thumbnail(image))
+            }
+            DispatchQueue.main.async {
+                guard self.progress.phase == .finishing, !self.completed else { return }
+                do {
+                    let (image,png,thumbnail) = try prepared.get()
+                    try self.store.add(image,title: "Scrolling capture \(Date().formatted(date: .abbreviated,time: .shortened))",metadata: self.metadata,encodedPNG: png,thumbnail: thumbnail)
+                    self.progress.phase = .finished; self.closeWindows(); self.completeOnce()
+                } catch {
+                    self.store.error = error.localizedDescription; self.progress.phase = .failed
+                    self.progress.warning = true; self.progress.message = "Couldn’t save. Try Finish again."
                 }
             }
         }

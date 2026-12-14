@@ -12,6 +12,10 @@ final class CaptureStore: ObservableObject {
     @Published var semanticSearchEnabled = true
     @Published private(set) var searchIDs: [UUID] = []
     @Published private(set) var searching = false
+    private var resolvedQuery = ""
+    // Include the debounce interval so an empty grid doesn't flash "No matches"
+    // between typing the first character and receiving the first results.
+    var waitingForSearch: Bool { searching || resolvedQuery != query }
     @Published private(set) var semanticAvailable = false
     private let searchEngine = SemanticSearch()
     private let searchQueue = DispatchQueue(label: "Still.SemanticSearch", qos: .userInitiated)
@@ -55,7 +59,16 @@ final class CaptureStore: ObservableObject {
     var compactShelf: CompactShelfContents { CompactShelfContents(captures: captures) }
     var pendingCount: Int { captures.filter(\.needsAttention).count }
     var filtered: [Capture] {
-        let items = captures.filter { (!$0.isPrivate || filter == "shelf") && (filter != "favorites" || $0.favorite) && (filter != "shelf" || $0.onShelf) && historyFilters.includes($0) }
+        let items = captures.filter { item in
+            guard (!item.isPrivate || filter == "shelf"), historyFilters.includes(item) else { return false }
+            switch filter {
+            case "favorites": return item.favorite
+            case "shelf": return item.onShelf
+            case "pinned": return item.isPinned
+            case "edited": return item.editDocument != nil
+            default: return true
+            }
+        }
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return items }
         let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         return searchIDs.compactMap { byID[$0] }
@@ -63,7 +76,7 @@ final class CaptureStore: ObservableObject {
     func refreshSearch() {
         searchGeneration += 1
         let generation = searchGeneration, items = history, text = query, smart = semanticSearchEnabled
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { searchIDs = []; searching = false; return }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { resolvedQuery = text; searchIDs = []; searching = false; return }
         searching = true
         searchQueue.async { [weak self] in
             guard let self else { return }
@@ -71,6 +84,7 @@ final class CaptureStore: ObservableObject {
             let available = self.searchEngine.available
             DispatchQueue.main.async {
                 guard self.searchGeneration == generation else { return }
+                self.resolvedQuery = text
                 self.searchIDs = ids; self.semanticAvailable = available; self.searching = false
             }
         }
@@ -315,7 +329,7 @@ final class CaptureStore: ObservableObject {
         guard !Task.isCancelled, let image else { return nil }
         return cacheThumbnail(image, for: item)
     }
-    @discardableResult func add(_ image: CGImage, title: String? = nil, metadata: CaptureMetadata? = nil, privateCapture: Bool = false, encodedPNG: Data? = nil, thumbnail: CGImage? = nil) throws -> Capture {
+    @discardableResult func add(_ image: CGImage, title: String? = nil, metadata: CaptureMetadata? = nil, privateCapture: Bool = false, encodedPNG: Data? = nil, thumbnail: CGImage? = nil, originalWindow: (Data, WindowAppearance)? = nil) throws -> Capture {
         guard image.width <= 30_000, image.height <= 30_000, image.width * image.height <= 150_000_000 else { throw Imaging.ImageError.tooLarge }
         let name = title ?? "Screenshot \(Date().formatted(date: .abbreviated, time: .shortened))"
         var item = Capture(title: name, width: image.width, height: image.height); item.metadata = metadata; item.privateCapture = privateCapture
@@ -327,7 +341,9 @@ final class CaptureStore: ObservableObject {
         }
         if privateCapture { try FileManager.default.createDirectory(at: disk.privateImages, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
         do {
-            try data.write(to: disk.url(item, original: true), options: .atomic)
+            item.initialFrame = originalWindow?.1
+            item.initialFrame?.imagePath = nil
+            try (originalWindow?.0 ?? data).write(to: disk.url(item, original: true), options: .atomic)
             try data.write(to: disk.url(item), options: .atomic)
         } catch {
             try? FileManager.default.removeItem(at: disk.url(item, original: true)); try? FileManager.default.removeItem(at: disk.url(item)); throw error
@@ -377,13 +393,28 @@ final class CaptureStore: ObservableObject {
             }
         }
     }
-    func saveEdit(_ id: UUID, image: CGImage, document: EditDocument? = nil, base: CGImage? = nil) throws {
+    private func removeEditBase(_ document: EditDocument, for item: Capture) {
+        try? FileManager.default.removeItem(at: disk.baseURL(item, filename: document.baseFilename))
+        if document.hasCustomPhoto == true {
+            try? FileManager.default.removeItem(at: disk.baseURL(item, filename: document.photoFilename))
+        }
+    }
+    func saveEdit(_ id: UUID, image: CGImage, document: EditDocument? = nil, base: CGImage? = nil, customPhoto: CGImage? = nil) throws {
         guard let i = captures.firstIndex(where: { $0.id == id }) else { throw CocoaError(.fileNoSuchFile) }
-        guard (document == nil) == (base == nil) else { throw CocoaError(.fileWriteInvalidFileName) }
+        guard (document == nil) == (base == nil), (document?.hasCustomPhoto == true) == (customPhoto != nil) else { throw CocoaError(.fileWriteInvalidFileName) }
         let item = captures[i], url = disk.url(item), previous = try Data(contentsOf: url)
         if let document, let base {
             guard document.version == 1, document.baseFilename.hasPrefix("\(id)-edit-base-"), document.baseFilename.hasSuffix(".png"), URL(fileURLWithPath: document.baseFilename).lastPathComponent == document.baseFilename, !FileManager.default.fileExists(atPath: disk.baseURL(item, filename: document.baseFilename).path) else { throw CocoaError(.fileWriteInvalidFileName) }
-            try Imaging.png(base).write(to: disk.baseURL(item, filename: document.baseFilename), options: .atomic)
+            let baseURL = disk.baseURL(item, filename: document.baseFilename)
+            try Imaging.png(base).write(to: baseURL, options: .atomic)
+            if let customPhoto {
+                do {
+                    try Imaging.png(customPhoto).write(to: disk.baseURL(item, filename: document.photoFilename), options: [.withoutOverwriting])
+                } catch {
+                    try? FileManager.default.removeItem(at: baseURL)
+                    throw error
+                }
+            }
         }
         var next = captures
         next[i].width = image.width; next[i].height = image.height; next[i].text = ""; next[i].textRegions = nil
@@ -394,14 +425,14 @@ final class CaptureStore: ObservableObject {
             try disk.save(next)
         } catch {
             try? previous.write(to: url, options: .atomic)
-            if let document { try? FileManager.default.removeItem(at: disk.baseURL(item, filename: document.baseFilename)) }
+            if let document { removeEditBase(document, for: item) }
             throw error
         }
         captures = next
         if let previousDocument = item.editDocument, previousDocument.baseFilename != document?.baseFilename,
            URL(fileURLWithPath: previousDocument.baseFilename).lastPathComponent == previousDocument.baseFilename,
            previousDocument.baseFilename.hasPrefix("\(id)-edit-base") {
-            try? FileManager.default.removeItem(at: disk.baseURL(item, filename: previousDocument.baseFilename))
+            removeEditBase(previousDocument, for: item)
         }
         index(next[i], image: image)
         visualFailures.removeValue(forKey: id); startVisualIndexing(); onPinsChanged?()

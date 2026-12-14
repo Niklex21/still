@@ -17,6 +17,11 @@ public struct EditDocument: Codable, Equatable {
     public var baseFilename: String
     public var annotations: [Annotation]
     public var crop: CGRect?
+    // Annotation coordinates always refer to the source pixels. For a framed
+    // edit, baseFilename holds the exact composited frame without annotations.
+    public var background: WindowAppearance?
+    public var hasCustomPhoto: Bool?
+    public var photoFilename: String { baseFilename + "-photo.png" }
     public init(baseFilename: String, annotations: [Annotation], crop: CGRect? = nil) { self.baseFilename = baseFilename; self.annotations = annotations; self.crop = crop }
 }
 public enum EditGeometry {

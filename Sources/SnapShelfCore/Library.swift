@@ -18,6 +18,8 @@ public struct Capture: Codable, Identifiable, Equatable {
     public var inPreview: Bool?
     public var visualIndex: VisualIndex?
     public var editDocument: EditDocument?
+    /// Present only when the original PNG contains the unframed window pixels.
+    public var initialFrame: WindowAppearance?
     public var metadata: CaptureMetadata?
     public var textRegions: [TextRegion]?
     public var privateCapture: Bool?

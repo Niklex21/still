@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="cobalt" x1=".25" y1="0" x2=".55" y2="1">
+      <stop stop-color="#55c7ff"/>
+      <stop offset=".30" stop-color="#007cff"/>
+      <stop offset="1" stop-color="#003dd6"/>
+    </linearGradient>
+  </defs>
+  <rect x="340" y="339" width="434" height="434" rx="96" transform="rotate(-4 557 556)" fill="url(#cobalt)"/>
+</svg>

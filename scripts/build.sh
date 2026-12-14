@@ -33,14 +33,21 @@ fi
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$PWD/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 cp .build/artifacts/sparkle/Sparkle/LICENSE "$APP/Contents/Resources/Sparkle-LICENSE"
-cp Resources/StillIcon.png "$APP/Contents/Resources/AppIcon.png"
-mkdir -p "$staging/AppIcon.iconset"
-for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" "$APP/Contents/Resources/AppIcon.png" --out "$staging/AppIcon.iconset/icon_${size}x${size}.png" >/dev/null
-  double=$((size * 2))
-  sips -z "$double" "$double" "$APP/Contents/Resources/AppIcon.png" --out "$staging/AppIcon.iconset/icon_${size}x${size}@2x.png" >/dev/null
+cp Resources/StillSky.jpg Resources/StillMark.png "$APP/Contents/Resources/"
+cp Resources/{poppies,studio,swim}-small.webp "$APP/Contents/Resources/"
+
+# Compile the layered Dock icon and the matching fallback for older Macs.
+# Use both icon keys from actool so macOS can resolve the icon stack.
+minimum_os=$(plutil -extract LSMinimumSystemVersion raw -o - "$APP/Contents/Info.plist")
+xcrun actool Resources/AppIcon.icon --platform macosx --target-device mac \
+  --minimum-deployment-target "$minimum_os" --app-icon AppIcon \
+  --output-format human-readable-text --warnings --notices \
+  --output-partial-info-plist "$staging/icon.plist" --compile "$APP/Contents/Resources"
+(cd "$staging" && /usr/libexec/PlistBuddy -c 'Merge icon.plist' Still.app/Contents/Info.plist)
+for resource in Assets.car AppIcon.icns; do
+  test -s "$APP/Contents/Resources/$resource" || { echo "Missing icon resource: $resource" >&2; exit 1; }
 done
-iconutil -c icns "$staging/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
+
 mkdir -p "$APP/Contents/Resources/Raycast"
 for item in package.json package-lock.json tsconfig.json raycast-env.d.ts src assets tests; do
   ditto "Raycast/$item" "$APP/Contents/Resources/Raycast/$item"

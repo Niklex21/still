@@ -18,7 +18,7 @@ final class ExportController: NSWindowController, NSWindowDelegate {
     static func show(_ item: Capture, store: CaptureStore) {
         AppDelegate.shared?.clearHoverTarget()
         let controller = ExportController(item: item, store: store); windows.append(controller)
-        NSApp.activate(ignoringOtherApps: true); controller.showWindow(nil); controller.window?.makeKeyAndOrderFront(nil)
+        AppDelegate.shared?.presentAppWindow(controller.window)
     }
 }
 struct ExportView: View {
@@ -32,27 +32,36 @@ struct ExportView: View {
         return "\(w) × \(h) pixels"
     }
     var body: some View {
-        VStack(spacing: 16) {
-            if let image = store.thumbnail(item) { Image(nsImage: image).resizable().scaledToFit().frame(height: 150) }
+        VStack(spacing: 12) {
+            VStack(spacing: 10) {
+                if let image = store.thumbnail(item) {
+                    Image(nsImage: image).resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .shadow(color: .black.opacity(0.09), radius: 6, y: 2)
+                        .frame(maxWidth: 390, maxHeight: 150)
+                        .accessibilityLabel(item.title)
+                }
+                Text(dimensions).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            }
             Form {
                 Picker("Format", selection: $options.format) { ForEach(ExportFormat.allCases) { Text($0.rawValue).tag($0) } }
                 Picker("Size", selection: $options.scale) { Text("Original").tag(1.0); Text("75%").tag(0.75); Text("50%").tag(0.5); Text("25%").tag(0.25); Text("2×").tag(2.0) }
                 LabeledContent("Maximum width (px)") {
-                    TextField("No limit", value: Binding<Int?>(
+                    TextField("Maximum width", value: Binding<Int?>(
                         get: { options.maxWidth == 0 ? nil : options.maxWidth },
                         set: { options.maxWidth = max(0, $0 ?? 0) }
-                    ), format: .number.grouping(.never))
-                    .multilineTextAlignment(.trailing).frame(width: 90)
+                    ), format: .number.grouping(.never), prompt: Text("No limit"))
+                    .textFieldStyle(.roundedBorder).labelsHidden().lineLimit(1)
+                    .multilineTextAlignment(.trailing).frame(width: 116)
                     .accessibilityLabel("Maximum width in pixels")
                 }
                 if options.format != .png { Slider(value: $options.quality, in: 0.1...1) { Text("Quality") } }
-                Text(dimensions).font(.caption).foregroundStyle(.secondary)
             }.formStyle(.grouped)
             if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
             HStack {
                 Button("Prepare for Upload") { write(upload: true) }.help("Export this size and copy its path for ⌘⇧G in a file chooser")
                 Spacer()
-                Button("Save As…") { write(upload: false) }.buttonStyle(.borderedProminent)
+                Button("Save As…") { write(upload: false) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }.disabled(busy)
         }.padding(22)
     }

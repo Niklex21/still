@@ -28,8 +28,8 @@ final class ScrollFrameDecoder {
     }
 }
 
-/// Continuous pixels, with all of Still excluded at the compositor. The border
-/// and preview can remain on-screen, including when they overlap the region.
+/// Exclude Still’s overlays at the compositor. The border and preview can
+/// stay visible over the region, even while capturing Still’s own windows.
 final class ScreenRegionStream: NSObject, ScrollFrameSource, SCStreamOutput, SCStreamDelegate {
     private let logger = Logger(subsystem: "local.alex.Still",category: "ScrollingCapture")
     private var loggedFirstSample = false
@@ -59,7 +59,7 @@ final class ScreenRegionStream: NSObject, ScrollFrameSource, SCStreamOutput, SCS
             configuration.ignoreGlobalClipSingleWindow = true
             windowCrop = (region,window.frame)
         } else {
-            filter = SCContentFilter(display: display, excludingApplications: ownApplications, exceptingWindows: [])
+            filter = CaptureWindows.filter(display: display, content: content)
             configuration.sourceRect = ScrollCaptureLayout.sourceRect(region: region, display: display.frame)
         }
         let scale = max(1, CGFloat(filter.pointPixelScale))

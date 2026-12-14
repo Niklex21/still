@@ -6,6 +6,38 @@ enum MarkTool: String, CaseIterable {
     case select, arrow, rectangle, ellipse, pen, text, pin, highlight, redact, crop, extract
     var icon: String { switch self { case .select: return "cursorarrow"; case .pin: return "1.circle"; case .extract: return "text.viewfinder"; case .arrow: return "arrow.up.right"; case .rectangle: return "rectangle"; case .ellipse: return "circle"; case .pen: return "pencil.tip"; case .text: return "textformat"; case .highlight: return "highlighter"; case .redact: return "rectangle.fill"; case .crop: return "crop" } }
     var name: String { self == .extract ? "Select Text" : self == .pin ? "Numbered Pin" : rawValue.capitalized }
+
+    var key: String {
+        switch self {
+        case .select: return "v"
+        case .arrow: return "a"
+        case .rectangle: return "r"
+        case .ellipse: return "o"
+        case .pen: return "p"
+        case .text: return "t"
+        case .pin: return "n"
+        case .highlight: return "h"
+        case .redact: return "b"
+        case .crop: return "c"
+        case .extract: return "x"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .select: return "Drag a mark to move it. Double-click text or a pin to edit."
+        case .rectangle: return "Hold Shift to draw a square."
+        case .ellipse: return "Hold Shift to draw a circle."
+        case .pin: return "Click to add a numbered pin. Double-click to label it."
+        case .redact: return "Drag over sensitive details to cover them."
+        case .extract: return "Click or drag to select text."
+        case .crop: return "Drag to crop. Hold Shift for a square."
+        case .text: return "Click to add text."
+        case .highlight: return "Drag over a detail to highlight it."
+        case .arrow: return "Drag to draw an arrow."
+        case .pen: return "Drag to draw freehand."
+        }
+    }
 }
 struct Mark {
     var id = UUID()
@@ -25,11 +57,28 @@ struct Mark {
         id = a.id; self.tool = tool; points = a.points; color = NSColor(srgbRed: a.color[0], green: a.color[1], blue: a.color[2], alpha: a.color[3]); width = a.width; text = a.text; number = a.number
     }
 }
-struct CanvasState { var image: CGImage; var marks: [Mark]; var crop: CGRect? }
+struct CanvasState {
+    var image: CGImage
+    var marks: [Mark]
+    var crop: CGRect?
+    var background: ShotBackground?
+    var sourceRect: CGRect { crop?.integral ?? CGRect(x: 0, y: 0, width: image.width, height: image.height) }
+    var base: CGImage { background?.output ?? image }
+    var contentOrigin: CGPoint {
+        guard background != nil else { return .zero }
+        return CGPoint(x: (CGFloat(base.width) - sourceRect.width) / 2 - sourceRect.minX,
+                       y: (CGFloat(base.height) - sourceRect.height) / 2 - sourceRect.minY)
+    }
+    func croppedSource() throws -> CGImage {
+        guard let crop else { return image }
+        guard let result = image.cropping(to: crop.integral) else { throw Imaging.ImageError.invalid }
+        return result
+    }
+}
 
 final class EditorModel: ObservableObject {
     @Published var tool: MarkTool = .arrow
-    @Published var color = Color(red: 1, green: 0.36, blue: 0.35)
+    @Published var color = StillBrand.ink
     @Published var width: Double = 5
     @Published var canUndo = false
     @Published var canRedo = false
@@ -54,10 +103,19 @@ final class EditorController: NSWindowController, NSWindowDelegate {
     init(item: Capture, store: CaptureStore) throws {
         self.item = item; self.store = store
         let image: CGImage
+        var background: ShotBackground?
         if let document = item.editDocument {
             guard document.version == 1, URL(fileURLWithPath: document.baseFilename).lastPathComponent == document.baseFilename else { throw CocoaError(.fileReadCorruptFile) }
-            image = try Imaging.load(store.disk.baseURL(item, filename: document.baseFilename))
-        } else { image = try Imaging.load(store.disk.url(item)) }
+            let base = try Imaging.load(store.disk.baseURL(item, filename: document.baseFilename), forEditing: true)
+            if let style = document.background {
+                let photo = try document.hasCustomPhoto == true ? Imaging.load(store.disk.baseURL(item, filename: document.photoFilename), forEditing: true) : nil
+                background = ShotBackground(style: style, photo: photo, output: base)
+                image = try Imaging.load(store.disk.url(item, original: true), forEditing: true)
+            } else { image = base }
+        } else if let style = item.initialFrame {
+            image = try Imaging.load(store.disk.url(item, original: true), forEditing: true)
+            background = try ShotBackground(style: style, photo: nil, output: Imaging.load(store.disk.url(item), forEditing: true))
+        } else { image = try Imaging.load(store.disk.url(item), forEditing: true) }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 800), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "Annotate — \(item.title)"; window.minSize = NSSize(width: 850, height: 600); window.isReleasedWhenClosed = false
         super.init(window: window)
@@ -65,6 +123,8 @@ final class EditorController: NSWindowController, NSWindowDelegate {
         if item.isPrivate { store.retainPrivate(item.id); privateLease = true }
         model.pasteboard = store.pasteboard
         model.canvas = AnnotationCanvas(image: image, model: model)
+        model.canvas.state.background = background
+        model.canvas.defaultFrame = store.preferences.window
         if let doc = item.editDocument { model.canvas.state.marks = doc.annotations.compactMap(Mark.init); model.canvas.state.crop = doc.crop }
         model.status = "\(image.width) × \(image.height) · Shift constrains shapes"
         model.save = { [weak self] in self?.save() }
@@ -75,7 +135,17 @@ final class EditorController: NSWindowController, NSWindowDelegate {
     func save() {
         model.canvas.finishInlineEditing(commit: true)
         guard model.dirty else { model.status = "Saved"; return }
-        do { try store.saveEdit(item.id, image: model.canvas.render(), document: EditDocument(baseFilename: "\(item.id)-edit-base-\(UUID()).png", annotations: model.canvas.state.marks.map(\.archive), crop: model.canvas.state.crop), base: model.canvas.state.image); model.dirty = false; model.status = "Saved · annotations remain editable" }
+        do {
+            let state = model.canvas.state
+            var document = EditDocument(baseFilename: "\(item.id)-edit-base-\(UUID()).png",
+                                        annotations: state.marks.map(\.archive), crop: state.crop)
+            document.background = state.background?.style
+            document.background?.imagePath = nil
+            let photo = document.background?.background == .image ? state.background?.photo : nil
+            document.hasCustomPhoto = photo == nil ? nil : true
+            try store.saveEdit(item.id, image: model.canvas.render(), document: document, base: state.base, customPhoto: photo)
+            model.dirty = false; model.status = "Saved · annotations remain editable"
+        }
         catch { model.status = "Could not save: \(error.localizedDescription)" }
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -92,8 +162,77 @@ final class EditorController: NSWindowController, NSWindowDelegate {
     func revert() {
         let alert = NSAlert(); alert.messageText = "Revert to the original image?"; alert.informativeText = "This resets this editing session. You can undo before saving."; alert.addButton(withTitle: "Revert"); alert.addButton(withTitle: "Cancel")
         if alert.runModal() == .alertFirstButtonReturn {
-            do { model.canvas.replace(try Imaging.load(store.disk.url(item, original: true))) } catch { model.status = error.localizedDescription }
+            do { model.canvas.replace(try Imaging.load(store.disk.url(item, original: true), forEditing: true)) } catch { model.status = error.localizedDescription }
         }
+    }
+}
+
+private struct EditorButtonStyle: ButtonStyle {
+    var selected = false
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .medium))
+            .frame(width: 34, height: 32)
+            .foregroundStyle(selected ? accent : .primary)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(selected ? accent.opacity(0.14) : Color.primary.opacity(
+                        configuration.isPressed ? 0.13 : (hovered && enabled ? 0.07 : 0)))
+            }
+            .opacity(enabled ? 1 : 0.3)
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+    }
+}
+
+private struct EditorTools: View {
+    @State private var showBackground = false
+    @ObservedObject var model: EditorModel
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(MarkTool.allCases, id: \.self) { tool in
+                Button { model.canvas.choose(tool) } label: { Image(systemName: tool.icon) }
+                    .buttonStyle(EditorButtonStyle(selected: model.tool == tool))
+                    .help("\(tool.name)  \(tool.key.uppercased())")
+                    .accessibilityLabel(tool.name)
+                    .accessibilityAddTraits(model.tool == tool ? .isSelected : [])
+            }
+            Divider().frame(height: 22).padding(.horizontal, 8)
+            ColorPicker("Ink color", selection: $model.color, supportsOpacity: false)
+                .labelsHidden().controlSize(.small).fixedSize().help("Ink color")
+            Slider(value: Binding(get: { model.width }, set: { model.width = $0.rounded() }), in: 2...20)
+                .controlSize(.small).frame(width: 82).padding(.leading, 6)
+                .accessibilityLabel("Stroke width").accessibilityValue("\(Int(model.width))")
+                .help("Stroke width")
+            Text("\(Int(model.width))").monospacedDigit().font(.caption)
+                .foregroundStyle(.secondary).frame(width: 18).accessibilityHidden(true)
+            Spacer(minLength: 4)
+            Button { model.canvas.finishInlineEditing(commit: true); showBackground = true } label: {
+                Image(systemName: "photo.on.rectangle")
+            }
+            .buttonStyle(EditorButtonStyle(selected: showBackground || model.canvas.state.background != nil))
+            .help("Screenshot background").accessibilityLabel("Screenshot background")
+            .popover(isPresented: $showBackground, arrowEdge: .bottom) {
+                BackgroundInspector(canvas: model.canvas)
+            }
+            if model.scanning {
+                ProgressView().controlSize(.small).frame(width: 34).accessibilityLabel("Scanning")
+            } else {
+                Button { model.canvas.suggestRedactions() } label: { Image(systemName: "eye.slash") }
+                    .help("Suggest redactions").accessibilityLabel("Suggest redactions")
+            }
+            Divider().frame(height: 22).padding(.horizontal, 6)
+            Button { model.canvas.undo(nil) } label: { Image(systemName: "arrow.uturn.backward") }
+                .disabled(!model.canUndo).help("Undo ⌘Z").accessibilityLabel("Undo")
+            Button { model.canvas.redo(nil) } label: { Image(systemName: "arrow.uturn.forward") }
+                .disabled(!model.canRedo).help("Redo ⇧⌘Z").accessibilityLabel("Redo")
+        }
+        .buttonStyle(EditorButtonStyle())
+        .padding(.vertical, 9).padding(.horizontal, 12).background(.bar)
     }
 }
 
@@ -104,23 +243,10 @@ struct EditorView: View {
     unowned let controller: EditorController
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 5) {
-                ForEach(MarkTool.allCases, id: \.self) { tool in
-                    Button { model.tool = tool; model.status = tool == .select ? "Select, move, or resize · Double-click text or pins to edit · Delete removes" : tool.name; if tool == .extract { model.canvas.scanText() } } label: {
-                        Image(systemName: tool.icon).font(.system(size: 16)).frame(width: 36, height: 32).background(model.tool == tool ? accent.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6)).foregroundStyle(model.tool == tool ? accent : .primary)
-                    }.buttonStyle(.plain).help(tool.name).accessibilityLabel(tool.name)
-                }
-                Divider().frame(height: 32).padding(.horizontal, 8)
-                ColorPicker("Color", selection: $model.color, supportsOpacity: false).labelsHidden().frame(width: 38)
-                VStack(spacing: 3) { Text("Size \(Int(model.width))").font(.system(size: 9)).foregroundStyle(.secondary); Slider(value: $model.width, in: 2...20, step: 1).frame(width: 72) }
-                Spacer(minLength: 4)
-                Button { model.canvas.suggestRedactions() } label: { Image(systemName: "eye.slash") }.help("Suggest redactions").disabled(model.scanning)
-                Button { model.canvas.undo(nil) } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!model.canUndo).help("Undo ⌘Z")
-                Button { model.canvas.redo(nil) } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!model.canRedo).help("Redo ⇧⌘Z")
-            }.padding(10).background(.bar)
+            EditorTools(model: model)
             Divider()
             HStack(spacing: 0) {
-                CanvasRepresentable(canvas: model.canvas).padding(24).background(Color(nsColor: .underPageBackgroundColor))
+                CanvasRepresentable(canvas: model.canvas).padding(16).background(Color(nsColor: .underPageBackgroundColor))
                 if model.showText {
                     Divider()
                     VStack(alignment: .leading, spacing: 10) {
@@ -154,7 +280,7 @@ struct EditorView: View {
                 }.buttonStyle(.borderless)
                 Text(model.status).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
                 Spacer()
-                if model.canvas.state.crop != nil { Button("Reset Crop") { model.canvas.checkpoint(); model.canvas.state.crop = nil; model.canvas.changed() }.font(.system(size: 11)) }
+                if model.canvas.state.crop != nil { Button("Reset Crop") { model.canvas.changeCrop(nil) }.font(.system(size: 11)) }
                 Button("Revert Original…") { controller.revert() }.buttonStyle(.plain).font(.system(size: 11)).padding(.trailing, 10)
                 Button("Export…") { controller.save(); if !model.dirty, let current = store.captures.first(where: { $0.id == item.id }) { store.export(current) } }
                 Button("Copy") {
@@ -177,6 +303,7 @@ struct CanvasRepresentable: NSViewRepresentable {
 
 final class AnnotationCanvas: NSView, NSTextFieldDelegate {
     var state: CanvasState
+    var defaultFrame = WindowAppearance()
     unowned let model: EditorModel
     var past: [CanvasState] = []
     var future: [CanvasState] = []
@@ -199,8 +326,18 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
     override var acceptsFirstResponder: Bool { true }
     init(image: CGImage, model: EditorModel) { state = CanvasState(image: image, marks: []); self.model = model; super.init(frame: .zero) }
     required init?(coder: NSCoder) { fatalError() }
-    var imageSize: CGSize { CGSize(width: state.image.width, height: state.image.height) }
+    var imageSize: CGSize { CGSize(width: state.base.width, height: state.base.height) }
     var imageRect: CGRect { viewport.rect(image: imageSize, bounds: bounds.size) }
+    var imageScale: CGFloat { imageRect.width / max(1, imageSize.width) }
+    var canvasOrigin: CGPoint {
+        CGPoint(x: imageRect.minX + state.contentOrigin.x * imageScale, y: imageRect.minY + state.contentOrigin.y * imageScale)
+    }
+    var drawingBounds: CGRect {
+        guard state.background != nil else { return imageRect }
+        let rect = state.sourceRect
+        return CGRect(x: canvasOrigin.x + rect.minX * imageScale, y: canvasOrigin.y + rect.minY * imageScale,
+                      width: rect.width * imageScale, height: rect.height * imageScale)
+    }
     var backingScale: CGFloat { window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1 }
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
@@ -240,25 +377,34 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
     }
     override func resignFirstResponder() -> Bool { spaceHeld = false; return super.resignFirstResponder() }
     func point(_ event: NSEvent) -> CGPoint {
-        let p = convert(event.locationInWindow, from: nil), r = imageRect
-        return CGPoint(x: min(CGFloat(state.image.width), max(0, (p.x - r.minX) * CGFloat(state.image.width) / max(1, r.width))), y: min(CGFloat(state.image.height), max(0, (p.y - r.minY) * CGFloat(state.image.height) / max(1, r.height))))
+        let p = convert(event.locationInWindow, from: nil)
+        let rect = state.background == nil ? CGRect(origin: .zero, size: imageSize) : state.sourceRect
+        return CGPoint(x: min(rect.maxX, max(rect.minX, (p.x - canvasOrigin.x) / max(0.00001, imageScale))),
+                       y: min(rect.maxY, max(rect.minY, (p.y - canvasOrigin.y) / max(0.00001, imageScale))))
     }
     override func draw(_ dirtyRect: NSRect) {
         guard imageRect.width > 0 else { return }
         NSGraphicsContext.saveGraphicsState()
-        let transform = NSAffineTransform(); transform.translateX(by: imageRect.minX, yBy: imageRect.minY); transform.scale(by: imageRect.width / CGFloat(state.image.width)); transform.concat()
+        let transform = NSAffineTransform(); transform.translateX(by: imageRect.minX, yBy: imageRect.minY); transform.scale(by: imageScale); transform.concat()
         drawImageAndMarks(omitInline: true)
         if let pending { drawMark(pending) }
         NSColor.controlAccentColor.setStroke()
         if inlineField == nil, let i = selectedIndex { let rect = markBounds(state.marks[i]).insetBy(dx: -5, dy: -5); let path = NSBezierPath(rect: rect); path.lineWidth = 2; path.stroke(); NSColor.controlAccentColor.setFill(); NSBezierPath(rect: CGRect(x: rect.maxX - 6, y: rect.maxY - 6, width: 12, height: 12)).fill() }
-        if let crop = state.crop { NSColor.systemMint.setStroke(); NSBezierPath(rect: crop).stroke() }
+        if let crop = state.crop, state.background == nil { NSColor.systemMint.setStroke(); NSBezierPath(rect: crop).stroke() }
         if model.tool == .extract { NSColor.controlAccentColor.withAlphaComponent(0.15).setFill(); regions.forEach { NSBezierPath(rect: $0.rect).fill() } }
         NSColor.systemOrange.withAlphaComponent(0.3).setFill(); model.suggestions.forEach { NSBezierPath(rect: $0.rect).fill() }
         NSGraphicsContext.restoreGraphicsState()
     }
     func drawImageAndMarks(omitInline: Bool = false) {
-        let size = NSSize(width: state.image.width, height: state.image.height)
-        NSImage(cgImage: state.image, size: size).draw(in: NSRect(origin: .zero, size: size), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        // Map the source coordinates into the rendered frame. Both drawing
+        // callers save/restore the context, including pending marks and handles.
+        NSImage(cgImage: state.base, size: imageSize).draw(in: CGRect(origin: .zero, size: imageSize), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        if state.background != nil {
+            let transform = NSAffineTransform()
+            transform.translateX(by: state.contentOrigin.x, yBy: state.contentOrigin.y)
+            transform.concat()
+            NSBezierPath(rect: state.sourceRect).addClip()
+        }
         for mark in state.marks {
             if omitInline, mark.id == inlineMark?.id {
                 if mark.tool == .pin { var pin = mark; pin.text = ""; drawMark(pin) }
@@ -281,11 +427,23 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
             value.draw(at: CGPoint(x: p.x - size.width / 2, y: p.y - size.height / 2), withAttributes: attrs)
             if !mark.text.isEmpty { (mark.text as NSString).draw(at: CGPoint(x: p.x + radius + 8, y: p.y - radius / 2), withAttributes: [.font: NSFont.systemFont(ofSize: max(16, mark.width * 4), weight: .semibold), .foregroundColor: mark.color]) }
         case .arrow:
-            path.move(to: p); path.line(to: q); path.stroke()
-            let angle = atan2(q.y - p.y, q.x - p.x), length = max(16, mark.width * 4)
-            let head = NSBezierPath(); head.move(to: q)
-            head.line(to: CGPoint(x: q.x - length * cos(angle - .pi / 6), y: q.y - length * sin(angle - .pi / 6)))
-            head.line(to: CGPoint(x: q.x - length * cos(angle + .pi / 6), y: q.y - length * sin(angle + .pi / 6))); head.close(); head.fill()
+            // Stop the shaft inside the head. A round cap at q used to poke
+            // through the tip, especially at large stroke widths.
+            let distance = hypot(q.x - p.x, q.y - p.y)
+            guard distance > 0 else { break }
+            let dx = (q.x - p.x) / distance, dy = (q.y - p.y) / distance
+            let length = min(distance * 0.7, max(14, mark.width * 3.5))
+            let halfWidth = max(mark.width, length * 0.52)
+            let base = CGPoint(x: q.x - dx * length, y: q.y - dy * length)
+            let radius = mark.width / 2, angle = atan2(dy, dx) * 180 / .pi
+            path.appendArc(withCenter: p, radius: radius, startAngle: angle + 90, endAngle: angle + 270)
+            path.line(to: CGPoint(x: base.x + dy * radius, y: base.y - dx * radius))
+            path.line(to: CGPoint(x: base.x + dy * halfWidth, y: base.y - dx * halfWidth))
+            path.line(to: q)
+            path.line(to: CGPoint(x: base.x - dy * halfWidth, y: base.y + dx * halfWidth))
+            path.line(to: CGPoint(x: base.x - dy * radius, y: base.y + dx * radius))
+            path.close()
+            path.fill()
         case .rectangle: let shape = NSBezierPath(rect: rect); shape.lineWidth = mark.width; shape.stroke()
         case .ellipse: let shape = NSBezierPath(ovalIn: rect); shape.lineWidth = mark.width; shape.stroke()
         case .pen: path.move(to: p); for point in mark.points.dropFirst() { path.line(to: point) }; path.stroke()
@@ -304,7 +462,7 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         if spaceHeld {
             panStart = convert(event.locationInWindow, from: nil); panOrigin = viewport.pan; return
         }
-        guard imageRect.contains(convert(event.locationInWindow, from: nil)) else { return }
+        guard drawingBounds.contains(convert(event.locationInWindow, from: nil)) else { return }
         let p = point(event); start = p
         if model.tool == .select {
             if let i = selectedIndex, markBounds(state.marks[i]).insetBy(dx: -14, dy: -14).contains(p), hypot(markBounds(state.marks[i]).maxX + 5 - p.x, markBounds(state.marks[i]).maxY + 5 - p.y) < 24 { resizing = true }
@@ -317,7 +475,7 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         if model.tool == .pin {
             checkpoint(); var mark = Mark(tool: .pin, points: [p, p], color: NSColor(model.color), width: CGFloat(model.width)); mark.number = (state.marks.filter { $0.tool == .pin }.map(\.number).max() ?? 0) + 1; state.marks.append(mark); changed(); return
         }
-        let scale = CGFloat(state.image.width) / max(1, imageRect.width)
+        let scale = imageSize.width / max(1, imageRect.width)
         let mark = Mark(tool: model.tool, points: [p, p], color: NSColor(model.color), width: CGFloat(model.width) * min(3, max(1, scale)))
         if model.tool == .text { beginInlineEditing(mark); start = nil; return }
         pending = mark; needsDisplay = true
@@ -358,14 +516,26 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         if mark.tool != .pen { mark.points[1] = end }
         if mark.tool == .crop {
             let rect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)).integral
-            if rect.width > 1 && rect.height > 1 { checkpoint(); state.crop = rect; changed() }
+            if rect.width > 1 && rect.height > 1 { changeCrop(rect) }
         } else { checkpoint(); state.marks.append(mark); changed() }
     }
+    func choose(_ tool: MarkTool) {
+        finishInlineEditing(commit: true)
+        window?.makeFirstResponder(self)
+        model.tool = tool
+        model.status = tool.hint
+        if tool == .extract { scanText() }
+        window?.invalidateCursorRects(for: self)
+        needsDisplay = true
+    }
+
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 49 { spaceHeld = true; window?.invalidateCursorRects(for: self); return }
-        if event.modifierFlags.intersection([.command,.control,.option]).isEmpty,
-           let tool = ["v":MarkTool.select,"a":.arrow,"r":.rectangle,"o":.ellipse,"p":.pen,"t":.text,"n":.pin,"h":.highlight,"b":.redact,"c":.crop,"x":.extract][event.charactersIgnoringModifiers ?? ""] {
-            model.tool = tool; model.status = tool.name; if tool == .extract { scanText() }; window?.invalidateCursorRects(for: self); needsDisplay = true; return
+        if event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+           let key = event.charactersIgnoringModifiers?.lowercased(),
+           let tool = MarkTool.allCases.first(where: { $0.key == key }) {
+            choose(tool)
+            return
         }
         if [51, 117].contains(event.keyCode), let i = selectedIndex { checkpoint(); state.marks.remove(at: i); model.selected = nil; changed(); return }
         if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "c", model.tool == .extract { model.pasteboard.clearContents(); model.pasteboard.setString(model.recognizedText, forType: .string); model.status = "Text copied"; return }
@@ -419,7 +589,7 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         inlineMark = mark
         let scale = imageRect.width / imageSize.width
         let offset: CGFloat = mark.tool == .pin ? max(18,mark.width * 3) + 8 : 0
-        let origin = CGPoint(x: imageRect.minX + (point.x + offset) * scale, y: imageRect.minY + point.y * scale)
+        let origin = CGPoint(x: canvasOrigin.x + (point.x + offset) * scale, y: canvasOrigin.y + point.y * scale)
         let field = NSTextField(string: mark.text)
         field.font = .systemFont(ofSize: max(13,min(36,mark.width * (mark.tool == .pin ? 4 : 5) * scale)), weight: .semibold)
         field.isEditable = true; field.isSelectable = true; field.usesSingleLineMode = false; field.lineBreakMode = .byWordWrapping
@@ -456,7 +626,7 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
     }
     func scanText() {
         model.showText = true; model.scanning = true
-        guard let rendered = try? render() else { model.scanning = false; return }
+        guard let rendered = try? renderContent() else { model.scanning = false; return }
         // Recognition uses rendered pixels, so blacked-out text cannot leak through OCR.
         let generation = contentGeneration
         let offset = state.crop?.origin ?? .zero
@@ -472,7 +642,7 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         }
     }
     func suggestRedactions() {
-        guard !model.scanning, let rendered = try? render() else { return }; model.scanning = true
+        guard !model.scanning, let rendered = try? renderContent() else { return }; model.scanning = true
         let generation = contentGeneration
         let offset = state.crop?.origin ?? .zero
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -495,12 +665,24 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
     @objc func undo(_ sender: Any?) { guard let state = past.popLast() else { return }; future.append(self.state); self.state = state; changed() }
     @objc func redo(_ sender: Any?) { guard let state = future.popLast() else { return }; past.append(self.state); self.state = state; changed() }
     func replace(_ image: CGImage) { finishInlineEditing(commit: true); checkpoint(); viewport = EditorViewport(); state = CanvasState(image: image, marks: []); changed() }
+    func renderContent() throws -> CGImage {
+        let image = try render()
+        guard state.background != nil else { return image }
+        let rect = state.sourceRect.offsetBy(dx: state.contentOrigin.x, dy: state.contentOrigin.y)
+        guard let result = image.cropping(to: rect) else { throw Imaging.ImageError.invalid }
+        return result
+    }
     func render() throws -> CGImage {
-        let width = state.image.width, height = state.image.height
+        let width = state.base.width, height = state.base.height
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Imaging.ImageError.invalid }
         ctx.translateBy(x: 0, y: CGFloat(height)); ctx.scaleBy(x: 1, y: -1)
         NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
         drawImageAndMarks(); NSGraphicsContext.restoreGraphicsState()
-        guard let image = ctx.makeImage() else { throw Imaging.ImageError.invalid }; return state.crop.flatMap { image.cropping(to: $0.integral) } ?? image
+        guard let image = ctx.makeImage() else { throw Imaging.ImageError.invalid }
+        if let crop = state.crop, state.background == nil {
+            guard let result = image.cropping(to: crop.integral) else { throw Imaging.ImageError.invalid }
+            return result
+        }
+        return image
     }
 }

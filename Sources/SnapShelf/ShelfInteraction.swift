@@ -1,28 +1,61 @@
 import Foundation
 import Combine
+import SnapShelfCore
 
 enum ShelfLayout {
     static let compactCardTop: CGFloat = 44
     static let tuckedSize = CGSize(width: 66, height: 32)
     // Invisible clearance for the card shadows, not a visible panel backdrop.
-    static func minimizedSize(recentCount: Int, hasOlder: Bool) -> CGSize {
-        guard recentCount > 0 || hasOlder else { return CGSize(width: 192, height: compactCardTop + 108 + 12) }
-        let cards = CGFloat(recentCount) * 152
-        let gaps = CGFloat(max(0, recentCount + (hasOlder ? 1 : 0) - 1)) * 12
-        return CGSize(width: 40 + cards + gaps + (hasOlder ? 124 : 0), height: compactCardTop + 108 + 12)
+    static func minimizedSize(recentCount: Int, hasOlder: Bool, layout: ShelfPreferences = .init()) -> CGSize {
+        let card = layout.size.card
+        let count = CGFloat(max(recentCount, hasOlder ? 0 : 1))
+        let gaps = max(0, count + (hasOlder ? 1 : 0) - 1) * 12
+        let stack = hasOlder ? (124 * card.height / 108).rounded() : 0
+        if layout.vertical {
+            return CGSize(width: max(174, card.width + 40),
+                          height: compactCardTop + 12 + (count + (hasOlder ? 1 : 0)) * card.height + gaps)
+        }
+        return CGSize(width: max(174, 40 + count * card.width + gaps + stack), height: compactCardTop + card.height + 12)
     }
-    static func panelSize(expanded: Bool, compact: CGSize, current: CGSize, shelfCount: Int, availableWidth: CGFloat) -> CGSize {
+    static func panelSize(expanded: Bool, compact: CGSize, current: CGSize, shelfCount: Int,
+                          availableWidth: CGFloat, layout: ShelfPreferences = .init()) -> CGSize {
         guard expanded else { return CGSize(width: min(compact.width, availableWidth), height: compact.height) }
-        // Expansion must contain the compact footprint. Shrinking it under the
-        // pointer creates synthetic exits, followed by a collapse/expand loop.
-        let width = min(availableWidth, max(compact.width, current.width, min(560, max(240, 16 + CGFloat(shelfCount) * 158))))
-        return CGSize(width: width, height: max(162, compact.height, current.height))
+        // Keep the pointer inside while an older stack opens under it.
+        let card = layout.size.card
+        let row = min(560, 16 + CGFloat(shelfCount) * (card.width + 8))
+        let width = min(availableWidth, max(compact.width, current.width, 240, layout.vertical ? 0 : row))
+        return CGSize(width: width, height: max(card.height + 54, compact.height, current.height))
+    }
+}
+
+/// Ignore predominantly vertical movement for the entire gesture. Inertial
+/// wheel events never start another swipe after the fingers lift.
+struct ShelfSwipe {
+    private var horizontal: Bool?
+    private var x: CGFloat = 0
+    private var y: CGFloat = 0
+    private var began: TimeInterval?
+    private(set) var offset: CGFloat = 0
+    mutating func move(dx: CGFloat, dy: CGFloat, time: TimeInterval) {
+        if began == nil { began = time }
+        x += dx; y += dy
+        if horizontal == nil, max(abs(x),abs(y)) >= 6 { horizontal = abs(x) > abs(y) * 1.4 }
+        if horizontal == true { offset = x }
+    }
+    mutating func finish(time: TimeInterval, cancelled: Bool) -> Bool {
+        defer { self = ShelfSwipe() }
+        guard let began, !cancelled, horizontal == true else { return false }
+        return abs(offset) >= 58 || (abs(offset) >= 30 && time - began <= 0.18)
     }
 }
 
 /// Keeps pointer, scrolling, and review timing independent of thumbnail layout.
 final class ShelfInteraction: ObservableObject {
     @Published private(set) var tucked = false
+    @Published var swipeOffset: CGFloat = 0
+    @Published var fold: CGFloat = 0
+    var foldRight = false
+    var foldTop = false
     @Published private(set) var expanded = false
     @Published private(set) var scrolling = false
     @Published private(set) var hoveredID: UUID?
@@ -67,6 +100,7 @@ final class ShelfInteraction: ObservableObject {
     func present(expanded: Bool, manuallyOpened: Bool = false) {
         expansionTask?.cancel(); settlingTask?.cancel(); reviewTask?.cancel()
         tucked = false
+        fold = 0; swipeOffset = 0
         self.manuallyOpened = manuallyOpened
         inside = false; pointerIsInside = false; candidate = nil; visible = []; setHovered(nil); scrolling = false; dragging = false; resizing = false
         setExpanded(expanded)

@@ -102,7 +102,7 @@ In Finder, open `dist` and move **Still.app** to **Applications**, then launch i
 
 The installer builds locally, verifies the bundle, and installs it without launching it. When replacing a local Apple Development build, it reuses the same identity and checks its signing requirement before swapping the app. Quit an existing Still process first. It does not download or run a prebuilt app, use sudo, or disable macOS security controls.
 
- Install at `/Applications/Still.app` if you want Raycast semantic search: the extension invokes the app's executable there.
+Install at `/Applications/Still.app` for Raycast semantic search. The extension invokes the app’s executable there.
 
 For a stable local signing identity:
 
@@ -114,14 +114,21 @@ Keep the same identity across rebuilds where possible. A changed signature can c
 
 ### First launch
 
-1. Find Still's icon in the menu bar and choose a capture mode.
-2. Allow Still under **System Settings → Privacy & Security → Screen & System Audio Recording**. Reopen it if macOS requests that.
-3. Open **Settings → Shortcuts** to choose your keys. If another app owns a shortcut, release it there first; Still reports registration conflicts.
-4. Review **Launch at login** in Settings. Still attempts to enable it on its first normal launch.
+When you open the source build for the first time, **Quick Start** walks you through setup. Choose **Skip setup** or press Escape at any point. Reopen it from **Help → Quick Start**. If you leave the floating shelf off, your first practice capture opens in the Library.
 
-**Quick Start** appears the first time you open Still. Press **Done**, Return, or Esc to dismiss it. Reopen it anytime in **Help → Quick Start** to see your active shortcuts. **Help → Report a Bug…** opens an editable GitHub issue with the app and macOS versions. **Check for Updates…** looks for signed Still releases and offers to install an available update.
+1. Choose **Use Defaults** to go straight to screen access, or **Customize** to choose shortcuts, shelf controls and login preferences. Still points out unavailable shortcuts. You can always make changes later in **Settings** (⌘,).
+2. Choose **Allow Screen Access**. If macOS asks you to reopen Still, setup resumes at the permission step. You can review this later in **System Settings → Privacy & Security → Screen & System Audio Recording**.
+3. Choose **Take a Screenshot** and drag to select an area. Double-click the preview to edit it, or drag it into another app. Usage sharing is optional and starts off.
 
-Closing a window leaves the menu-bar app running. **⌘Q closes Still's windows**; **Quit Still** in its menu stops the app and its shortcuts. A login launch starts in the background.
+**Prefer Apple’s screenshot keys?** Choose **Use Mac screenshot shortcuts…** during setup or in **Settings → Shortcuts**. In macOS, go to **System Settings → Keyboard → Keyboard Shortcuts → Screenshots** and uncheck only **⇧⌘4** and **⇧⌘3**. Return to Still and choose **Use Both**. Still checks for conflicts first. **⇧⌘5** still opens Apple’s screenshot toolbar. To switch back, choose **Manage Mac screenshot shortcuts… → Restore Previous Keys** and re-enable the two shortcuts in macOS.
+
+In the current public preview, Quick Start is a single page. Choose **Done** and use the menu bar icon for settings and screen access.
+
+**Help → Report a Bug…** opens an editable GitHub issue with the app and macOS versions. **Check for Updates…** looks for signed Still releases and offers to install an available update.
+
+For **Settings**, click Still’s viewfinder icon in the Mac menu bar. In the latest source build, you can also open Still and choose **Still → Settings…** (**⌘,**) or click the gear next to Library search.
+
+Still starts quietly at login and keeps running when you close its windows. **⌘Q** closes Still’s windows. Choose **Quit Still** from its menu to stop the app and its shortcuts.
 
 ## The screenshot workflow
 
@@ -129,9 +136,13 @@ Closing a window leaves the menu-bar app running. **⌘Q closes Still's windows*
 
 A new capture appears in the floating shelf. Up to three captures from the current batch have separate previews; older queued captures form an offset stack. Move the pointer near the small pill above the previews to reveal Collapse and History. Drag its center to move all previews together. Drag a screenshot itself to attach its PNG file. Click the down chevron to minimize the queue into a movable handle. Press **⌥⇧−** (Option–Shift–Minus) to collapse or restore it from any app. Customize the binding in Settings → Shortcuts. New captures collect there until you click the stack icon or press the shelf shortcut (default **⌥⇧0**) to restore it. Hover or click the older stack to expand it, or use the shelf shortcut.
 
-While hovering, **⌘Delete** dismisses the preview and keeps it in History. Starting with build 7, **⌥⌘Delete** immediately moves the hovered screenshot and its original to macOS Trash. You can change both shortcuts in Settings.
+In the latest source build, swipe left or right over the floating previews to collapse the shelf without clearing it. **Settings → Shelf** lets you choose a size and a starting corner, then grow the queue inward in either direction. Dragging the handle overrides that corner until you choose **Return to Starting Corner**.
 
-Build 8 shows shortcut hints on the hover buttons. Hold **Option** to see matching alternate actions, then click the button or press its displayed shortcut. Dismiss becomes Trash and Copy for Sharing becomes Copy Full-Size Image with the default bindings. In History, the outlined trash can asks for confirmation; the filled red can skips it. Build 9 also pairs Pin with Prepare for Upload and Annotate with Copy Text. Release Option to switch back.
+In **Settings → Controls**, click a corner of the sample screenshot and choose an action. Switch to **Holding ⌥ Option** to customize the other four. The recorder adds ⌥ automatically here. Pressing **K** records **⌥K**. Press Escape to cancel or click the clear button to unbind. Each shortcut follows its action across previews. Hiding keyboard hints keeps shortcuts active.
+
+While hovering, **⌘Delete** dismisses the preview and keeps it in History. **⌥⌘Delete** immediately moves the hovered screenshot and its original to macOS Trash. You can change both shortcuts in Settings.
+
+Hover over a preview to see shortcut hints. Hold **Option** to see matching alternate actions, then click the button or press its displayed shortcut. Dismiss becomes Trash and Copy for Sharing becomes Copy Full-Size Image with the default bindings. In History, the outlined trash can asks for confirmation; the filled red can skips it. Pin changes to Prepare for Upload and Annotate changes to Copy Text. Release Option to switch back.
 
 Hovering a preview dims its image and reveals corner actions. Configure their positions, size, dimming, and date visibility in **Settings → Controls**.
 
@@ -156,7 +167,7 @@ The menu bar includes **Repeat Last Region**, **Delayed Region**, and **Private 
 
 **Copy for Sharing** is available in screenshot actions and can be assigned a hover shortcut or corner. Choose the preset in Settings → Controls. Screen size uses the capture's display scale when known, otherwise preserves pixels. The under-2-MB preset creates a resized JPEG; the original remains intact.
 
-**Settings → Privacy** offers private captures and optional history retention. Retention is off by default and protects queued captures, favorites, pins, and saved walkthrough sources. Private captures use temporary files for drag and drop and are excluded from indexing/history. Read [data handling and redaction limitations](docs/privacy.md).
+**Settings → Privacy** offers private captures and optional history retention. Retention is off by default and protects queued captures, favorites, pins, and saved walkthrough sources. A purple lock identifies private captures on the shelf in the source build. They use temporary files for drag and drop and are excluded from indexing and history. Read [data handling and redaction limitations](docs/privacy.md).
 
 ### Default shortcuts
 
@@ -169,10 +180,11 @@ All of these can be changed or disabled in **Settings → Shortcuts**. Defaults 
 | Main-screen capture | ⌥⇧3 |
 | Scrolling capture | ⌥⇧4 |
 | Toggle shelf | ⌥⇧0 |
+| Collapse or restore the shelf | ⌥⇧− |
 | Search History | ⌘F in Still; a global shortcut can be assigned |
 | Import / paste an image | ⌘O / ⌘V in Still |
 
-While hovering a screenshot (build 9 defaults):
+These shortcuts apply while you hover over a screenshot.
 
 | Action | Default |
 | --- | --- |
@@ -182,10 +194,13 @@ While hovering a screenshot (build 9 defaults):
 | Export / prepare for upload | ⌘S / ⌥⌘P |
 | Show description / reveal in Finder | ⌘I / ⌘R |
 | Mark viewed / remove from queue | ⌘K / ⌘⌫ |
+| Move directly to Trash | ⌥⌘⌫ |
 
 In History, the remove action asks to move the capture to Trash. Hover shortcuts release when an editing window opens, so its normal keyboard commands can take over.
 
 ### Editable markup and text
+
+In the updated editor, press **V** to select, **A** for an arrow, **R** for a rectangle, **O** for an ellipse, **P** for the pen, **T** for text or **N** for a numbered pin. **H** highlights, **B** covers details, **C** crops and **X** selects text. Hover a tool to see its key.
 
 Double-click a screenshot or choose **Annotate**. Choose **Select** to move or resize existing marks; double-click text or a numbered pin to edit its label. Delete removes the selected mark. Hold Shift while drawing or resizing a figure for a square or perfect circle.
 
@@ -199,9 +214,13 @@ The eye-slash button suggests redactions for common email addresses, SSNs, long 
 
 For a scrolling screenshot, select the moving content and scroll slowly downward. Keep roughly a third of the preceding content visible between frames. Finish saves the stitched image; Cancel discards the session. Large fixed headers, repeated patterns, animation, and changing layouts can prevent a reliable match. Still rejects unmatched frames rather than silently joining them.
 
+In the latest source build, use the photo button in the editor to preview a background on just one screenshot. You can remove or replace the frame of a new window capture, even after saving. Existing screenshots with a background already baked into the PNG can only be framed as a whole. Normal Still windows stay visible during capture. Pins and the shelf are hidden.
+
 Window captures are centered on your wallpaper by default. **Settings → Background** offers wallpaper, a gradient, a solid color, a custom image, or transparency, with padding, shadow, and dimming controls.
 
 ### History and local search
+
+Choose **Search Library…** from the Still menu or press **⌘F** in Still. The updated History window groups source, date, capture type, tag and text filters under **Filters**. Use **Reset Filters** to clear them while keeping your search.
 
 **Smart Search** combines exact matches with local sentence-vector similarity over image descriptions, OCR chunks, and metadata. Turn it off for literal matching. The current semantic model is English; literal matching is still useful for other languages.
 
@@ -213,7 +232,7 @@ On supported Macs, image analysis runs one capture at a time in the background. 
 
 In History, choose **Select**, select up to 50 screenshots, then **Create Walkthrough**. Reorder steps with the arrow buttons and add titles or captions. Choose **Walkthrough**, **Vertical**, or **Side by Side**. Two selected images also offer **Compare**, with an interactive reveal slider.
 
-Save the editable project and reopen it from History's numbered-list menu. PNG exports combine the images; PDF exports put one step on each page; Markdown exports create a new folder containing the document and rendered images. The interactive Compare view is for inspecting two images; use Side by Side for a combined image export.
+Select two screenshots and choose **Compare** to jump straight to a side-by-side review. Save the editable project and reopen it from **Walkthroughs** in the sidebar. The public preview has a numbered-list menu for saved projects. PNG exports combine the images; PDF exports put one step on each page; Markdown exports create a new folder containing the document and rendered images. The interactive Compare view is for inspecting two images; use Side by Side for a combined image export.
 
 Composite images and captures have a 30,000-pixel dimension limit and a 150-megapixel allocation limit. Use a multipage PDF instead of an enormous composite when appropriate.
 
@@ -240,6 +259,15 @@ Back up the entire directory together. User preferences, shortcuts, and remember
 OCR, sentence embeddings, and image description generation run locally through Apple frameworks. The app has no cloud upload fallback or screenshot-sharing service. Opening a source URL, exporting a file, or dropping an image into another application is an explicit user action; that destination has its own data handling.
 
 ## Development and testing
+
+The [website](docs/index.html) and [guide](docs/guide/) use static files. From the repository root, run these commands and open [the local preview](http://127.0.0.1:4187/).
+
+```sh
+python3 scripts/check-site.py
+python3 -m http.server 4187 --bind 127.0.0.1 --directory docs
+```
+
+The checker verifies page links, screenshots, demo files and release URLs. See [publishing the website](docs/releases.md#keep-the-public-download-current) for the deployment checklist.
 
 Run core tests:
 
@@ -289,11 +317,11 @@ See [Architecture](docs/architecture.md) for the source map, data model, and int
 
 ## Status and limitations
 
-Still is an early macOS app with a downloadable universal preview and source builds. The preview is not notarized, and its first upgrade requires installing a new DMG. Scrolling stitching depends on visual overlap. AI descriptions and redaction suggestions need review. English semantic ranking and optional macOS 27 image understanding have the model requirements described above. There is no video/GIF recorder or cloud sharing backend.
+Still is an early macOS app with a downloadable universal preview and source builds. The preview is unnotarized. Use the DMG to upgrade from a build that predates the in-app updater. Scrolling stitching depends on visual overlap. AI descriptions and redaction suggestions need review. English semantic ranking and optional macOS 27 image understanding have the model requirements described above. There is no video/GIF recorder or cloud sharing backend.
 
 ## License
 
-[MIT](LICENSE). The app icon's source and generation notes are in [Resources/Icon-notes.md](Resources/Icon-notes.md).
+[MIT](LICENSE). See the [app icon notes](Resources/Icon-notes.md) and [website credits](docs/credits.md).
 
 ## Checks and release status
 
@@ -302,3 +330,5 @@ Run `./scripts/check.sh` to execute Swift tests, synthetic native workflows, vis
 GitHub Actions repeats these checks on a separate Mac and assembles a universal DMG. CodeQL covers the optional Raycast JavaScript/TypeScript; the Swift app is not claimed to have a CodeQL audit. Dependencies are proposed for update by Dependabot. See [contributing](CONTRIBUTING.md), [security](SECURITY.md), and [the release QA matrix](docs/release-qa.md).
 
 Automated checks do not validate macOS privacy prompts, first launch from a browser download, every drag destination, Intel execution, or real scrolling behavior. Those remain explicit manual release checks. No public preview is represented as notarized or independently audited.
+
+[Made with ♥ in SF](https://github.com/Niklex21/still)

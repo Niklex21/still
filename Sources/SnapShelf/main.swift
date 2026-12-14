@@ -13,6 +13,11 @@ enum CaptureMode: String, CaseIterable {
 
 final class ShelfPanel: NSPanel {
     var onDismiss: (() -> Void)?
+    var onScroll: ((NSEvent) -> Bool)?
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .scrollWheel, onScroll?(event) == true { return }
+        super.sendEvent(event)
+    }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func cancelOperation(_ sender: Any?) { if let onDismiss { onDismiss() } else { orderOut(sender) } }
@@ -26,13 +31,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     var status: NSStatusItem!
     var shelfPanel: NSPanel?
     let shelfInteraction = ShelfInteraction()
-    var shelfExpandsLeft = false
+    private var shelfSwipe = ShelfSwipe()
+    private var folding = false
+    private var foldGeneration = 0
     let shelfPositionMemory = ShelfPositionMemory()
     private var shelfResizeGeneration = 0
     private var tuckedOrigin: CGPoint?
     var libraryWindow: NSWindow?
     var settingsWindow: NSWindow?
     var guideWindow: NSWindow?
+    lazy var setup = SetupSession()
+    private var quitting = false
+    private let appWindows = NSHashTable<NSWindow>.weakObjects()
     let usage = UsageStats()
     private var updater: SPUStandardUpdaterController?
     var librarySearchField: NSSearchField?
@@ -43,7 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     private var hoverSource = ""
     let shortcuts = GlobalShortcutManager()
     private let capturePreparation = DispatchQueue(label: "Still.PrepareCapture", qos: .userInitiated)
-    var capturing = false
+    var capturing = false {
+        didSet { if oldValue && !capturing { updateMenuAfterOrdering() } }
+    }
     var scrollSession: ScrollCapture?
     var selection: RegionSelector?
     var countdown: CaptureCountdown?
@@ -54,7 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         Self.shared = self
         ScreenshotTransferFiles.shared.removeAbandoned()
         demo = ProcessInfo.processInfo.arguments.contains("--demo")
-        let loginLaunch = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
+        let launchEvent = NSAppleEventManager.shared().currentAppleEvent
+        let loginLaunch = launchEvent?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
+            || launchEvent?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsServiceItem)) != nil
         let testRoot = ProcessInfo.processInfo.environment["STILL_DATA_DIR"]
         let root = testRoot.map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Still")
         do { store = try CaptureStore(root: root) }
@@ -65,7 +79,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(root) }
             NSApp.terminate(nil); return
         }
-        store.onImport = { [weak self] in if UserDefaults.standard.object(forKey: "autoShelf") as? Bool ?? true { self?.showShelf(manuallyOpened: false) } }
+        store.onImport = { [weak self] in
+            guard let self else { return }
+            if self.setup.autoShelf || self.store.captures.first?.isPrivate == true { self.showShelf(manuallyOpened: false) }
+        }
         shelfInteraction.onExpansion = { [weak self] in self?.expandShelf($0) }
         shelfInteraction.onViewed = { [weak self] in self?.store.markReviewed($0) }
         shelfInteraction.onHoverChanged = { [weak self] id in self?.updateHoverTarget(id, source: "shelf") }
@@ -75,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
         }
         configureMenu()
+        NotificationCenter.default.addObserver(self, selector: #selector(windowClosing(_:)), name: NSWindow.willCloseNotification, object: nil)
         shortcuts.onAction = { [weak self] action in
             guard let self else { return }
             switch action {
@@ -93,26 +111,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         }
         shortcuts.start()
         syncPinnedWindows()
-        if !demo && testRoot == nil && (UserDefaults.standard.object(forKey: "launchAtLogin") as? Bool ?? true) {
-            do {
-                if SMAppService.mainApp.status == .notRegistered { try SMAppService.mainApp.register() }
-                UserDefaults.standard.set(true, forKey: "launchAtLogin")
-            } catch {
-                store.error = "Could not enable launch at login: \(error.localizedDescription). You can try again in Settings."
-            }
-        }
+        if !demo && testRoot == nil { setup.enableLoginIfNeeded() }
         if demo {
             seedDemo()
             showLibrary()
             showShelf(manuallyOpened: false)
-        } else if !loginLaunch && !CommandLine.arguments.contains("--background") {
-            if !showFirstGuideIfNeeded() && !store.shelf.isEmpty { showShelf(manuallyOpened: false) }
+        } else if Self.opensWindowAtLaunch(login: loginLaunch, background: CommandLine.arguments.contains("--background"), openingURLs: !pendingOpenURLs.isEmpty) {
+            openFromFinder()
+            if !store.shelf.isEmpty { showShelf(manuallyOpened: false) }
         }
         if !pendingOpenURLs.isEmpty {
             let urls = pendingOpenURLs
             pendingOpenURLs.removeAll()
             application(NSApp, open: urls)
         }
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        quitting = true
+        return .terminateNow
     }
     func applicationWillTerminate(_ notification: Notification) {
         scrollSession?.cancel()
@@ -122,9 +138,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         store?.clearPrivateCaptures()
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    static func opensWindowAtLaunch(login: Bool, background: Bool, openingURLs: Bool) -> Bool {
+        !login && !background && !openingURLs
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !showFirstGuideIfNeeded() && !flag { showLibrary() }
-        return true
+        // A pin or the floating shelf also counts as a visible window to AppKit.
+        guard store != nil, !capturing, scrollSession == nil else { return false }
+        openFromFinder()
+        return false
+    }
+    private func openFromFinder() {
+        let visible = NSApp.orderedWindows.first { appWindows.contains($0) && $0.isVisible }
+        if let front = visible ?? appWindows.allObjects.first(where: { $0.isMiniaturized }) {
+            presentAppWindow(front)
+        } else if !showFirstGuideIfNeeded() {
+            showLibrary()
+        }
+    }
+
+    // Only full app windows participate in the Dock and application menu.
+    // The nonactivating shelf, pins and capture surfaces never enter this set.
+    func presentAppWindow(_ window: NSWindow?) {
+        guard let window, !(window is NSPanel) else { return }
+        appWindows.add(window)
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+    @objc private func windowClosing(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, appWindows.contains(window) else { return }
+        if window === guideWindow {
+            shortcuts.cancelRecording()
+            if !quitting { setup.dismiss() }
+            guideWindow = nil
+        }
+        appWindows.remove(window)
+        updateMenuAfterOrdering()
+    }
+    private func updateMenuAfterOrdering() {
+        // Wait for a replacement window, or for a canceled capture to restore its windows.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.capturing, !NSApp.isHidden, NSApp.activationPolicy() == .regular,
+                  !self.appWindows.allObjects.contains(where: { $0.isVisible || $0.isMiniaturized }) else { return }
+            NSApp.setActivationPolicy(.accessory)
+        }
     }
     func application(_ application: NSApplication, open urls: [URL]) {
         guard store != nil else {
@@ -136,10 +194,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
             let params = Dictionary((parts?.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { _, last in last })
             switch url.host {
+            case "settings": showSettings()
             case "text": if let id = params["id"].flatMap(UUID.init(uuidString:)), let item = store.captures.first(where: { $0.id == id }) { selectText(item) }
             case "export": if let id = params["id"].flatMap(UUID.init(uuidString:)), let item = store.captures.first(where: { $0.id == id }) { store.export(item) }
             case "capture": capture(CaptureMode(rawValue: params["mode"] ?? "region") ?? .region)
-            case "search": store.query = params["q"] ?? ""; store.filter = "all"; showLibrary()
+            case "search": store.query = params["q"] ?? ""; store.filter = "all"; store.historyFilters = HistoryFilters(); showLibrary()
             case "edit": if let id = UUID(uuidString: params["id"] ?? ""), let item = store.captures.first(where: { $0.id == id }) { edit(item) }
             case "describe": if let id = UUID(uuidString: params["id"] ?? "") { showDescription(id) }
             case "consume": if let id = UUID(uuidString: params["id"] ?? "") { store.consume(id) }
@@ -150,11 +209,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             }
         }
     }
-    func configureMenu() {
-        let main = NSMenu(); let appItem = NSMenuItem(); let app = NSMenu()
+    func makeMainMenu() -> NSMenu {
+        let main = NSMenu(); let appItem = NSMenuItem(); let app = NSMenu(title: "Still")
+        appItem.title = "Still"
         app.addItem(withTitle: "About Still", action: #selector(about), keyEquivalent: "")
-        app.addItem(withTitle: "Settings…", action: #selector(settingsAction), keyEquivalent: ",")
         addUpdateItem(to: app)
+        app.addItem(.separator())
+        app.addItem(withTitle: "Settings…", action: #selector(settingsAction), keyEquivalent: ",").target = self
+        app.addItem(.separator())
+        app.addItem(withTitle: "Hide Still", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h").keyEquivalentModifierMask = [.command, .option]
+        app.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         app.addItem(.separator())
         app.addItem(withTitle: "Close Still Windows", action: #selector(closeWindowsAction), keyEquivalent: "q")
         app.addItem(withTitle: "Quit Still", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
@@ -178,26 +243,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         wm.addItem(withTitle: "Shelf", action: #selector(shelfAction), keyEquivalent: "")
         wm.addItem(withTitle: "Search", action: #selector(searchAction), keyEquivalent: "f")
         wm.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        window.submenu = wm; main.addItem(window); NSApp.mainMenu = main
-        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        status.button?.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "Still")
-        let menu = NSMenu()
-        for (index, mode) in CaptureMode.allCases.enumerated() { let item = NSMenuItem(title: mode.title, action: #selector(captureMenu(_:)), keyEquivalent: ""); item.tag = index; menu.addItem(item) }
-        addExtraCaptureItems(to: menu)
-        menu.addItem(.separator()); menu.addItem(withTitle: "Show Shelf", action: #selector(shelfAction), keyEquivalent: "")
-        menu.addItem(withTitle: "Search Library…", action: #selector(searchAction), keyEquivalent: "")
-        menu.addItem(withTitle: "Paste Image", action: #selector(pasteAction), keyEquivalent: "")
-        menu.addItem(withTitle: "Settings…", action: #selector(settingsAction), keyEquivalent: "")
-        addUpdateItem(to: menu)
+        window.submenu = wm; main.addItem(window)
         let help = NSMenu(title: "Help")
         help.addItem(withTitle: "Quick Start", action: #selector(showGuide), keyEquivalent: "")
         help.addItem(withTitle: "Report a Bug…", action: #selector(reportBug), keyEquivalent: "")
         let helpItem = NSMenuItem(title: "Help", action: nil, keyEquivalent: "")
         helpItem.submenu = help
         main.addItem(helpItem)
+        return main
+    }
+    func configureMenu() {
+        let main = makeMainMenu()
+        NSApp.mainMenu = main
+        let help = main.item(withTitle: "Help")?.submenu
         NSApp.helpMenu = help
+        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        status.button?.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "Still")
+        status.button?.toolTip = "Still"
+        let menu = NSMenu()
+        for (index, mode) in CaptureMode.allCases.enumerated() { let item = NSMenuItem(title: mode.title, action: #selector(captureMenu(_:)), keyEquivalent: ""); item.tag = index; menu.addItem(item) }
+        addExtraCaptureItems(to: menu)
+        menu.addItem(.separator()); menu.addItem(withTitle: "Show Shelf", action: #selector(shelfAction), keyEquivalent: "")
+        menu.addItem(withTitle: "Search Library…", action: #selector(searchAction), keyEquivalent: "")
+        menu.addItem(withTitle: "Paste Image", action: #selector(pasteAction), keyEquivalent: "")
+        menu.addItem(.separator())
+        let settings = menu.addItem(withTitle: "Settings…", action: #selector(settingsAction), keyEquivalent: ",")
+        settings.target = self
+        settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
+        addUpdateItem(to: menu)
         let statusHelp = NSMenuItem(title: "Help", action: nil, keyEquivalent: "")
-        statusHelp.submenu = help.copy() as? NSMenu
+        statusHelp.submenu = help?.copy() as? NSMenu
         menu.addItem(statusHelp)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Still", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
@@ -213,7 +288,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Repeat Last Region", action: #selector(repeatRegionAction), keyEquivalent: "")
         menu.addItem(withTitle: "Delayed Region…", action: #selector(delayedRegionAction), keyEquivalent: "")
-        menu.addItem(withTitle: "Private Region…", action: #selector(privateRegionAction), keyEquivalent: "")
+        let privateItem = menu.addItem(withTitle: "Private Region…", action: #selector(privateRegionAction), keyEquivalent: "")
+        privateItem.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)
     }
     @objc func repeatRegionAction() { capture(.region, repeatLast: true) }
     @objc func delayedRegionAction() { capture(.region, delay: store.preferences.captureDelay) }
@@ -234,18 +310,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         descriptionWindows.values.forEach { $0.window?.orderOut(nil) }
         Array(ExportController.windows).forEach { $0.window?.performClose(nil) }
         Array(WalkthroughController.windows).forEach { $0.window?.performClose(nil) }
+        updateMenuAfterOrdering()
     }
     @objc func shelfAction() { showShelf() }
     @objc func libraryAction() { showLibrary() }
     @objc func searchAction() { showLibrary(); libraryWindow?.makeFirstResponder(librarySearchField); librarySearchField?.selectText(nil) }
     @objc func settingsAction() { showSettings() }
     @objc func about() {
-        let alert = NSAlert(); alert.messageText = "Still \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1")"; alert.informativeText = "Capture. Keep. Make your point.\n\nA local screenshot workspace for your Mac.\nOpen source. No account or subscription."; alert.runModal()
+        let alert = NSAlert()
+        alert.messageText = "Still \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "for Mac")"
+        alert.informativeText = "\(StillBrand.tagline)\n\nA free, open-source screenshot app for Mac. Your library stays on this Mac."
+        alert.runModal()
     }
+    private var shelfLayout: ShelfPreferences { store.preferences.shelf }
     var compactShelfSize: CGSize {
         let contents = store.compactShelf
-        if store.copiedID != nil && store.shelf.isEmpty && store.feedbackImage != nil { return ShelfLayout.minimizedSize(recentCount: 1,hasOlder: false) }
-        return ShelfLayout.minimizedSize(recentCount: contents.recent.count, hasOlder: !contents.older.isEmpty)
+        if store.copiedID != nil && store.shelf.isEmpty && store.feedbackImage != nil { return ShelfLayout.minimizedSize(recentCount: 1,hasOlder: false, layout: shelfLayout) }
+        return ShelfLayout.minimizedSize(recentCount: contents.recent.count, hasOlder: !contents.older.isEmpty, layout: shelfLayout)
+    }
+    private func shelfSize(expanded: Bool, on screen: CGRect, current: CGSize? = nil) -> CGSize {
+        // History is always a single horizontal strip, even for a tall queue.
+        let manual = shelfInteraction.manuallyOpened
+        let compact = manual ? ShelfLayout.minimizedSize(recentCount: 1, hasOlder: false) : compactShelfSize
+        let size = ShelfLayout.panelSize(expanded: expanded, compact: compact, current: manual ? compact : current ?? compact,
+                                         shelfCount: manual ? store.history.count : store.shelf.count,
+                                         availableWidth: screen.width - 20, layout: manual ? .init() : shelfLayout)
+        return CGSize(width: size.width, height: min(size.height, screen.height))
     }
     func clearHoverTarget() {
         hoveredCaptureID = nil; hoverSource = ""; shortcuts.setHoveredTargetActive(false)
@@ -312,9 +402,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             controller.onClose = { [weak self] in self?.descriptionWindows.removeValue(forKey: id) }
             descriptionWindows[id] = controller
         }
-        descriptionWindows[id]?.showWindow(nil)
-        descriptionWindows[id]?.window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        presentAppWindow(descriptionWindows[id]?.window)
     }
     func syncPinnedWindows() {
         let pinned = store.captures.filter(\.isPinned).sorted { ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
@@ -348,9 +436,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         if shelfPanel == nil {
             let origin = PanelPlacement.savedPoint("shelfOrigin.v2")
             let screen = PanelPlacement.screen(containing: origin)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-            let panel = ShelfPanel(contentRect: PanelPlacement.shelfFrame(size: compactShelfSize, screen: screen, origin: origin), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            let panel = ShelfPanel(contentRect: PanelPlacement.shelfFrame(size: compactShelfSize, screen: screen, origin: origin, corner: shelfLayout.corner), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             panel.title = "Still Shelf"
             panel.acceptsMouseMovedEvents = true
+            panel.onScroll = { [weak self] event in self?.handleShelfScroll(event) ?? false }
             panel.onDismiss = { [weak self] in self?.dismissShelf() }
             panel.level = .floating; panel.isFloatingPanel = true; panel.hidesOnDeactivate = false
             panel.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary]; panel.isMovableByWindowBackground = true
@@ -361,26 +450,104 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             shelfPanel = panel
         }
         guard let panel = shelfPanel else { return }
+        if !wasVisible || manuallyOpened { resetShelfMotion() }
         if !wasVisible {
             // Set the final state, size and backdrop before the first visible
             // frame. Ordering a compact panel front first caused the flash.
             shelfInteraction.present(expanded: manuallyOpened, manuallyOpened: manuallyOpened)
-            let origin = PanelPlacement.savedPoint("shelfOrigin.v2") ?? panel.frame.origin
+            let origin = PanelPlacement.savedPoint("shelfOrigin.v2")
             let screen = PanelPlacement.screen(containing: origin)?.visibleFrame ?? panel.frame
-            let size = ShelfLayout.panelSize(expanded: manuallyOpened, compact: compactShelfSize, current: compactShelfSize, shelfCount: shelfInteraction.manuallyOpened ? store.history.count : store.shelf.count, availableWidth: screen.width - 20)
+            let size = shelfSize(expanded: manuallyOpened, on: screen)
             shelfPositionMemory.applyingLayout = true
             panel.hasShadow = manuallyOpened
-            panel.setFrame(PanelPlacement.shelfFrame(size: size, screen: screen, origin: origin), display: false)
+            panel.setFrame(PanelPlacement.shelfFrame(size: size, screen: screen, origin: origin, corner: shelfLayout.corner), display: false)
             panel.contentView?.layoutSubtreeIfNeeded()
             shelfPositionMemory.applyingLayout = false
         } else if manuallyOpened {
-            if shelfInteraction.tucked { setShelfTucked(false) }
+            if shelfInteraction.tucked { applyShelfTucked(false) }
+            let wasExpanded = shelfInteraction.expanded
             shelfInteraction.present(expanded: true, manuallyOpened: true)
+            if wasExpanded { expandShelf(true) }
         }
         panel.orderFrontRegardless()
     }
+    func repositionShelf() {
+        guard let panel = shelfPanel, panel.isVisible, let screen = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
+        resetShelfMotion()
+        let size = shelfInteraction.tucked ? ShelfLayout.tuckedSize : shelfSize(expanded: shelfInteraction.expanded, on: screen)
+        let target = PanelPlacement.shelfFrame(size: size, screen: screen, origin: nil, corner: shelfLayout.corner)
+        shelfResizeGeneration += 1
+        shelfPositionMemory.applyingLayout = true
+        panel.setFrame(target, display: true)
+        shelfPositionMemory.applyingLayout = false
+        if shelfInteraction.tucked { tuckedOrigin = target.origin }
+        shelfInteraction.finishResize(pointerInside: target.contains(NSEvent.mouseLocation))
+    }
+
+    private func resetShelfMotion() {
+        foldGeneration += 1
+        folding = false
+        shelfSwipe = ShelfSwipe()
+        shelfInteraction.swipeOffset = 0
+        shelfInteraction.fold = 0
+    }
+
+    private func handleShelfScroll(_ event: NSEvent) -> Bool {
+        guard event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty, !event.phase.isEmpty,
+              !shelfInteraction.expanded, !shelfInteraction.tucked, !shelfInteraction.dragging,
+              !shelfInteraction.resizing, !folding else { return false }
+        if event.phase.contains(.began) { shelfSwipe = ShelfSwipe() }
+        shelfSwipe.move(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY, time: event.timestamp)
+        let consumed = shelfSwipe.offset != 0 || shelfInteraction.swipeOffset != 0
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+            if shelfSwipe.finish(time: event.timestamp, cancelled: event.phase.contains(.cancelled)) {
+                setShelfTucked(true)
+            } else {
+                withAnimation(reduce ? nil : .snappy(duration: 0.22)) { shelfInteraction.swipeOffset = 0 }
+            }
+        } else if consumed {
+            shelfInteraction.scrolled()
+            if !reduce { shelfInteraction.swipeOffset = 48 * tanh(shelfSwipe.offset / 64) }
+        }
+        return consumed
+    }
+
     func setShelfTucked(_ tucked: Bool) {
-        guard let panel = shelfPanel, panel.isVisible, shelfInteraction.tucked != tucked else { return }
+        guard let panel = shelfPanel, panel.isVisible, !shelfInteraction.dragging else { return }
+        if folding && !tucked {
+            foldGeneration += 1; folding = false
+            withAnimation(.snappy(duration: 0.18)) { shelfInteraction.fold = 0; shelfInteraction.swipeOffset = 0 }
+            return
+        }
+        guard !folding, shelfInteraction.tucked != tucked else { return }
+        shelfSwipe = ShelfSwipe()
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, panel.alphaValue > 0 else {
+            resetShelfMotion(); applyShelfTucked(tucked); return
+        }
+        let screen = panel.screen?.visibleFrame ?? panel.frame
+        shelfInteraction.foldRight = panel.frame.midX > screen.midX
+        shelfInteraction.foldTop = panel.frame.midY > screen.midY
+        foldGeneration += 1
+        let generation = foldGeneration
+        if tucked {
+            folding = true
+            shelfInteraction.scrolled()
+            withAnimation(.smooth(duration: 0.19), completionCriteria: .logicallyComplete) {
+                shelfInteraction.fold = 1
+                shelfInteraction.swipeOffset = 0
+            } completion: { [weak self] in
+                guard let self, self.foldGeneration == generation else { return }
+                self.folding = false
+                self.applyShelfTucked(true)
+            }
+        } else {
+            applyShelfTucked(false)
+            withAnimation(.snappy(duration: 0.23)) { shelfInteraction.fold = 0 }
+        }
+    }
+    private func applyShelfTucked(_ tucked: Bool) {
+        guard let panel = shelfPanel, panel.isVisible else { resetShelfMotion(); return }
         let frame = panel.frame
         let screen = panel.screen?.visibleFrame ?? frame
         let size: CGSize
@@ -389,9 +556,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             size = ShelfLayout.tuckedSize
         } else {
             shelfInteraction.restore()
-            size = ShelfLayout.panelSize(expanded: shelfInteraction.expanded, compact: compactShelfSize,
-                                         current: compactShelfSize, shelfCount: shelfInteraction.manuallyOpened ? store.history.count : store.shelf.count,
-                                         availableWidth: screen.width - 20)
+            size = shelfSize(expanded: shelfInteraction.expanded, on: screen)
         }
         // Keep the closest corner fixed even when the shelf has been moved to another display.
         let origin = CGPoint(x: frame.midX > screen.midX ? frame.maxX - size.width : frame.minX,
@@ -419,6 +584,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     }
     func hideShelf() {
         shelfPanel?.orderOut(nil)
+        resetShelfMotion()
+        shelfResizeGeneration += 1
+        shelfPositionMemory.applyingLayout = false
         shelfInteraction.dismiss()
     }
     func hideShelfIfReviewed(afterAction: Bool = false) {
@@ -435,14 +603,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         panel.hasShadow = expanded
         let old = panel.frame
         let screen = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? old
-        let size = ShelfLayout.panelSize(expanded: expanded, compact: compactShelfSize, current: old.size, shelfCount: shelfInteraction.manuallyOpened ? store.history.count : store.shelf.count, availableWidth: screen.width - 20)
-        let width = size.width, height = size.height
-        // Keep the panel within the current display, including when it is near the right edge.
-        if expanded { shelfExpandsLeft = old.minX + width > screen.maxX }
-        let desiredX = expanded && shelfExpandsLeft ? old.maxX - width : (!expanded && shelfExpandsLeft ? old.maxX - width : old.minX)
-        let x = max(screen.minX, min(desiredX, screen.maxX - width))
-        let y = max(screen.minY, min(old.minY, screen.maxY - height))
-        let target = NSRect(x: x, y: y, width: width, height: height)
+        let size = shelfSize(expanded: expanded, on: screen, current: old.size)
+        let corner = shelfLayout.corner
+        let anchor = CGPoint(x: corner.right ? old.maxX - size.width : old.minX,
+                             y: corner.top ? old.maxY - size.height : old.minY)
+        let target = PanelPlacement.shelfFrame(size: size, screen: screen, origin: anchor, corner: corner)
         guard target != old else { return }
         shelfResizeGeneration += 1
         let generation = shelfResizeGeneration
@@ -460,7 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     }
     func toggleShelfCollapse() {
         if shelfPanel?.isVisible == true {
-            setShelfTucked(!shelfInteraction.tucked)
+            setShelfTucked(!folding && !shelfInteraction.tucked)
         } else if !store.shelf.isEmpty {
             showShelf(manuallyOpened: false)
         }
@@ -473,17 +638,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     func showLibrary() {
         if libraryWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-            window.title = "Still"; window.minSize = NSSize(width: 720, height: 480)
+            window.title = "Still"; window.titleVisibility = .hidden; window.minSize = NSSize(width: 740, height: 490)
             let toolbar = NSToolbar(identifier: "Still.Library"); toolbar.delegate = self; toolbar.displayMode = .iconOnly
             window.toolbar = toolbar; window.toolbarStyle = .unified
             let host = NSHostingView(rootView: LibraryView(store: store)); host.sizingOptions = []; window.contentView = host; window.center()
             window.isReleasedWhenClosed = false; window.setFrameAutosaveName("Still.library"); libraryWindow = window
         }
         librarySearchField?.stringValue = store.query
-        libraryWindow?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        presentAppWindow(libraryWindow)
     }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.init("sidebar"), .flexibleSpace, .init("capture"), .init("import"), .init("search")] }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.init("sidebar"), .flexibleSpace, .init("capture"), .init("import"), .init("settings"), .init("search")] }
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         if id.rawValue == "search" {
             let item = NSSearchToolbarItem(itemIdentifier: id)
@@ -504,6 +669,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         let item = NSToolbarItem(itemIdentifier: id); item.target = self; item.isBordered = true
         if id.rawValue == "sidebar" {
             item.label = "Sidebar"; item.toolTip = "Toggle sidebar"; item.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: "Toggle sidebar"); item.action = #selector(toggleSidebar)
+        } else if id.rawValue == "settings" {
+            item.label = "Settings"; item.toolTip = "Settings (⌘,)"
+            item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Settings")
+            item.action = #selector(settingsAction)
+            item.visibilityPriority = .high
         } else {
             item.label = "Import"; item.toolTip = "Import images"; item.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: "Import images"); item.action = #selector(importAction)
         }
@@ -513,12 +683,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     @objc func toggleSidebar() { store.sidebarVisible.toggle() }
     func selectText(_ item: Capture) {
         edit(item)
-        if let editor = editors[item.id] { editor.model.tool = .extract; editor.model.canvas.scanText() }
+        editors[item.id]?.model.canvas.choose(.extract)
     }
     func edit(_ item: Capture) {
         clearHoverTarget()
-        if let existing = editors[item.id] { store.consume(item.id); existing.showWindow(nil); existing.window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
-        do { let editor = try EditorController(item: item, store: store); store.consume(item.id); editors[item.id] = editor; editor.showWindow(nil); NSApp.activate(ignoringOtherApps: true) }
+        if let existing = editors[item.id] { store.consume(item.id); presentAppWindow(existing.window); return }
+        do { let editor = try EditorController(item: item, store: store); store.consume(item.id); editors[item.id] = editor; presentAppWindow(editor.window) }
         catch { store.error = error.localizedDescription; showLibrary() }
     }
     func rename(_ item: Capture) {
@@ -530,44 +700,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
 
     private func showFirstGuideIfNeeded() -> Bool {
         guard !demo, ProcessInfo.processInfo.environment["STILL_DATA_DIR"] == nil,
-              !UserDefaults.standard.bool(forKey: "didShowGuide.v1") else { return false }
+              setup.shouldPresent else { return false }
         showGuide()
         return true
     }
 
     @objc func showGuide() {
         if guideWindow == nil {
-            let view = GettingStarted(shortcuts: shortcuts, usage: usage, settings: { [weak self] in
+            setup.start()
+            let view = GettingStarted(shortcuts: shortcuts, usage: usage, setup: setup, done: { [weak self] in
                 self?.guideWindow?.close()
-                self?.showSettings(shortcutsTab: true)
-            }, done: { [weak self] in self?.guideWindow?.close() })
-            let window = QuickStartWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = "Quick Start"
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
+                self?.showLibrary()
+            }, tryCapture: { [weak self] in
+                self?.capture(.region, practice: true)
+            })
+            let window = QuickStartWindow(setup: view)
             window.center()
             guideWindow = window
         }
-        UserDefaults.standard.set(true, forKey: "didShowGuide.v1")
-        guideWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        presentAppWindow(guideWindow)
     }
 
-    func showSettings(shortcutsTab: Bool = false) {
+    func showSettings(shortcutsTab: Bool = false, pane: SettingsView.Pane? = nil) {
+        setup.refresh()
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 560), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            window.title = "Still Settings"; window.contentView = NSHostingView(rootView: SettingsView(store: store, shortcuts: shortcuts, preferences: store.preferences)); window.isReleasedWhenClosed = false; window.center(); settingsWindow = window
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 790, height: 566),
+                                  styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            window.minSize = CGSize(width: 736, height: 500)
+            window.title = "Still Settings"
+            window.isReleasedWhenClosed = false
+            window.center()
+            window.setFrameAutosaveName("Still.Settings")
+            settingsWindow = window
         }
-        if shortcutsTab {
-            settingsWindow?.contentView = NSHostingView(rootView: SettingsView(store: store, shortcuts: shortcuts, preferences: store.preferences, selectedTab: 5))
+        if shortcutsTab || pane != nil || !(settingsWindow?.contentView is NSHostingView<SettingsView>) {
+            let view = SettingsView(store: store, shortcuts: shortcuts, preferences: store.preferences, setup: setup,
+                                    selection: pane ?? (shortcutsTab ? .shortcuts : .general))
+            let host = NSHostingView(rootView: view)
+            host.sizingOptions = []
+            settingsWindow?.contentView = host
         }
-        settingsWindow?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        presentAppWindow(settingsWindow)
     }
     var captureScreens: [CGRect] {
         let mainTop = NSScreen.screens.first?.frame.maxY ?? 0
         return NSScreen.screens.map { CGRect(x: $0.frame.minX,y: mainTop - $0.frame.maxY,width: $0.frame.width,height: $0.frame.height) }
     }
-    func capture(_ mode: CaptureMode, repeatLast: Bool = false, delay: Int = 0, privateCapture: Bool = false) {
+    func capture(_ mode: CaptureMode, repeatLast: Bool = false, delay: Int = 0, privateCapture: Bool = false, practice: Bool = false) {
         // A new capture request replaces an unfinished region selection, including a pending screen freeze.
         selection?.finish(nil)
         guard !capturing, scrollSession == nil else { return }
@@ -583,7 +762,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         var metadata = CaptureMetadata(application: privateCapture ? nil : sourceApp?.localizedName, bundleIdentifier: privateCapture ? nil : sourceApp?.bundleIdentifier, windowTitle: privateCapture ? nil : sourceTitle, kind: privateCapture ? "Private" : mode.rawValue.capitalized)
         metadata.pixelScale = Double(NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1)
         capturing = true; clearHoverTarget()
-        let visible = NSApp.windows.filter { $0.isVisible && $0 != status.button?.window }
+        // Leave normal windows and their Dock presence alone. Only the
+        // floating previews and pins would get in the way of a new capture.
+        let visible = CaptureWindows.overlays(in: NSApp.windows)
         visible.forEach { $0.orderOut(nil) }
         func restore() { self.capturing = false; visible.forEach { $0.orderFront(nil) }; sourceApp?.activate(options: []) }
         func run(region: CGRect?) {
@@ -609,8 +790,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
                         else if mode == .screen, let primary = NSScreen.screens.first { metadata.pixelScale = Double(image.width) / max(1,Double(primary.frame.width)) }
                         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
                         let captured = try mode == .window ? self.store.preferences.frameWindow(image, screen: screen) : image
-                        let png = try mode == .window ? nil : Data(contentsOf: url)
-                        self.enqueueCapture(captured,metadata: metadata,privateCapture: privateCapture,encodedPNG: png)
+                        let png = try Data(contentsOf: url)
+                        self.enqueueCapture(captured, metadata: metadata, privateCapture: privateCapture,
+                                            encodedPNG: mode == .window ? nil : png,
+                                            originalWindow: mode == .window ? (png, self.store.preferences.window) : nil)
                     } catch { self.store.error = error.localizedDescription; restore(); self.showLibrary() }
                 } }
                 do { try process.run() } catch { self.captureProcess = nil; self.store.error = error.localizedDescription; restore() }
@@ -625,7 +808,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         }
         if mode == .region || mode == .scrolling {
             if repeatLast, let region = store.preferences.lastRegion, CaptureRegion.valid(region, within: captureScreens) { run(region: region); return }
-            selection = RegionSelector(instructions: mode == .scrolling ? "Select scrolling content" : privateCapture ? "Private capture" : "", minimumSize: mode == .scrolling ? 120 : 2) { [weak self] region in
+            selection = RegionSelector(privateCapture: privateCapture, instructions: mode == .scrolling ? "Select scrolling content" : privateCapture ? "Private capture" : "", minimumSize: mode == .scrolling ? 120 : 2) { [weak self] region in
                 guard let self else { return }; let frozen = self.selection?.selectedImage, selectedProcess = self.selection?.selectedProcessID, selectedWindow = self.selection?.selectedWindowID; self.selection = nil
                 guard let region, CaptureRegion.valid(region, within: self.captureScreens) else { restore(); return }
                 let mainTop = NSScreen.screens.first?.frame.maxY ?? 0
@@ -650,23 +833,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
                         guard let frozen else { self.store.error = "The screen could not be frozen. Try capturing the area again."; restore(); return }
                         metadata.pixelScale = Double(frozen.width) / max(1,Double(region.width))
                         self.capturing = false; self.pinnedWindows.values.forEach { $0.window?.orderFrontRegardless() }
-                        self.enqueueCapture(frozen,metadata: metadata,privateCapture: privateCapture)
+                        self.enqueueCapture(frozen, metadata: metadata, privateCapture: privateCapture, practice: practice)
                     } else { run(region: region) }
                 }
             }
             selection?.start()
         } else { run(region: nil) }
     }
-    private func enqueueCapture(_ image: CGImage, metadata: CaptureMetadata, privateCapture: Bool, encodedPNG: Data? = nil) {
+    private func enqueueCapture(_ image: CGImage, metadata: CaptureMetadata, privateCapture: Bool, encodedPNG: Data? = nil, originalWindow: (Data, WindowAppearance)? = nil, practice: Bool = false) {
+        // A canceled selection, failed save or unrelated file import must never
+        // complete onboarding. Wait for the real capture to reach the store.
+        let practiceGuide = practice && !privateCapture && setup.page == .access ? guideWindow : nil
         capturePreparation.async { [weak self] in
             let prepared = Result { (try encodedPNG ?? Imaging.png(image), try Imaging.thumbnail(image)) }
             DispatchQueue.main.async {
                 guard let self else { return }
                 do {
                     let (png,thumbnail) = try prepared.get()
-                    try self.store.add(image,metadata: metadata,privateCapture: privateCapture,encodedPNG: png,thumbnail: thumbnail)
+                    try self.store.add(image,metadata: metadata,privateCapture: privateCapture,encodedPNG: png, thumbnail: thumbnail, originalWindow: originalWindow)
+                    if let practiceGuide, self.guideWindow === practiceGuide { self.finishPracticeCapture() }
                 } catch { self.store.error = error.localizedDescription; self.showLibrary() }
             }
+        }
+    }
+    func finishPracticeCapture() {
+        guard let guideWindow, setup.page == .access else { return }
+        guideWindow.close()
+        if !setup.autoShelf {
+            store.query = ""
+            store.filter = "all"
+            store.historyFilters = HistoryFilters()
+            showLibrary()
         }
     }
     func seedDemo() {
@@ -681,45 +878,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     }
 }
 
-struct SettingsView: View {
-    @ObservedObject var store: CaptureStore
-    @ObservedObject var shortcuts: GlobalShortcutManager
-    @ObservedObject var preferences: CapturePreferences
-    @AppStorage("autoShelf") var autoShelf = true
-    @State var login = SMAppService.mainApp.status == .enabled
-    @State var message = ""
-    @State var selectedTab = 0
-    var body: some View {
-        TabView(selection: $selectedTab) {
-            general.tabItem { Label("General", systemImage: "gearshape") }.tag(0)
-            HoverControlsSettings(preferences: preferences).tabItem { Label("Controls", systemImage: "cursorarrow.click") }.tag(1)
-            WindowAppearanceSettings(preferences: preferences, root: store.disk.root).tabItem { Label("Background", systemImage: "photo") }.tag(2)
-            PrivacySettings(store: store, preferences: preferences).tabItem { Label("Privacy", systemImage: "lock") }.tag(3)
-            VisualSearchSettings(store: store, preferences: preferences).tabItem { Label("Search", systemImage: "sparkle.magnifyingglass") }.tag(4)
-            ShortcutSettingsView(manager: shortcuts).tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag(5)
-        }.padding(8).frame(width: 620, height: 560)
-    }
-    var general: some View {
-        Form {
-            Section("Your workflow") {
-                Toggle("Show shelf after every capture", isOn: $autoShelf)
-                Picker("Delayed capture countdown", selection: $preferences.captureDelay) { Text("3 seconds").tag(3); Text("5 seconds").tag(5); Text("10 seconds").tag(10) }
-                Text("Still runs in the menu bar when its windows are closed.").font(.caption).foregroundStyle(.secondary)
-                Toggle("Launch at login", isOn: $login).onChange(of: login) { _, enabled in UserDefaults.standard.set(enabled, forKey: "launchAtLogin"); do { if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { message = error.localizedDescription; login = SMAppService.mainApp.status == .enabled } }
-            }
-            Section("Raycast") {
-                Text("Open Search Screenshots in Raycast.").font(.callout).foregroundStyle(.secondary)
-                Button("Open Raycast Extension Folder") { if let url = Bundle.main.resourceURL?.appendingPathComponent("Raycast") { NSWorkspace.shared.open(url) } }
-            }
-            Section("Local library") {
-                Button("Show Library Folder") { NSWorkspace.shared.open(store.disk.root) }
-                Text("All screenshots and recognized text stay on this Mac.").font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-            if !message.isEmpty { Text(message).foregroundStyle(.orange) }
-        }.formStyle(.grouped)
-    }
-}
-
 if let index = CommandLine.arguments.firstIndex(of: "--search-json"), CommandLine.arguments.indices.contains(index + 1) {
     do {
         let root = ProcessInfo.processInfo.environment["STILL_DATA_DIR"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Still")
@@ -730,6 +888,16 @@ if let index = CommandLine.arguments.firstIndex(of: "--search-json"), CommandLin
     } catch { FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(1) }
 }
 let application = NSApplication.shared
+if CommandLine.arguments.contains("--self-capture-test") {
+    // Explicitly opt-in only. The standard suite never uses Screen Recording.
+    Task { @MainActor in
+        do { try await CaptureFixture.run(); print("SELF-CAPTURE TEST PASSED"); exit(0) }
+        catch { print("SELF-CAPTURE TEST FAILED: \(error)"); exit(1) }
+    }
+    application.setActivationPolicy(.accessory)
+    application.run()
+    exit(0)
+}
 if ProcessInfo.processInfo.arguments.contains("--visual-search-self-test") || ProcessInfo.processInfo.arguments.contains("--visual-model-test") {
     Task { @MainActor in
         do {

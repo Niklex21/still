@@ -87,11 +87,48 @@ public struct HoverControls: Codable, Equatable {
     public var buttonSize: Double = 32
     public var dimming: Double = 0.30
     public var hideDate: Bool = true
+    // Missing keys preserve existing users’ controls and shortcut-derived alternates.
+    public var hideShortcuts: Bool?
+    public var optionActions: [String: ScreenshotAction]?
+    public func action(at corner: ActionCorner, holdingOption: Bool, bindings: ShortcutBindings) -> ScreenshotAction {
+        guard holdingOption else { return self[corner] }
+        return optionActions?[corner.rawValue] ?? self[corner].displayed(holdingOption: true, bindings: bindings)
+    }
+    public mutating func setAlternate(_ action: ScreenshotAction?, at corner: ActionCorner) {
+        var overrides = optionActions ?? [:]
+        overrides[corner.rawValue] = action
+        optionActions = overrides.isEmpty ? nil : overrides
+    }
     public init() {}
     public subscript(_ corner: ActionCorner) -> ScreenshotAction {
         get { switch corner { case .topLeft: return topLeft; case .topRight: return topRight; case .bottomLeft: return bottomLeft; case .bottomRight: return bottomRight } }
         set { switch corner { case .topLeft: topLeft = newValue; case .topRight: topRight = newValue; case .bottomLeft: bottomLeft = newValue; case .bottomRight: bottomRight = newValue } }
     }
+}
+
+public extension ActionCorner {
+    var right: Bool { self == .topRight || self == .bottomRight }
+    var top: Bool { self == .topLeft || self == .topRight }
+}
+
+public struct ShelfPreferences: Codable, Equatable {
+    public enum Size: String, CaseIterable, Codable {
+        case small, medium, large
+        public var card: CGSize {
+            switch self {
+            case .small: return CGSize(width: 132, height: 94)
+            case .medium: return CGSize(width: 152, height: 108)
+            case .large: return CGSize(width: 196, height: 140)
+            }
+        }
+    }
+    public var size: Size = .medium
+    public var corner: ActionCorner = .bottomLeft
+    public var vertical = false
+    public init() {}
+    // At a screen corner only the two inward directions keep the stack visible.
+    public var reversed: Bool { vertical ? !corner.top : corner.right }
+    public var direction: String { vertical ? (corner.top ? "Down" : "Up") : (corner.right ? "Left" : "Right") }
 }
 
 public enum FrameBackground: String, Codable, CaseIterable, Identifiable {

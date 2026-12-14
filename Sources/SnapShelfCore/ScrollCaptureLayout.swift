@@ -13,9 +13,9 @@ public enum ScrollCaptureLayout {
     public static func targetProcess(region: CGRect, windows: [WindowTarget], ownProcess: Int32) -> Int32? {
         targetWindow(region: region,windows: windows,ownProcess: ownProcess)?.processID
     }
-    public static func targetWindow(region: CGRect, windows: [WindowTarget], ownProcess: Int32) -> WindowTarget? {
+    public static func targetWindow(region: CGRect, windows: [WindowTarget], ownProcess: Int32, includedWindowIDs: Set<UInt32> = []) -> WindowTarget? {
         let point = CGPoint(x: region.midX,y: region.midY)
-        return windows.first { $0.processID != ownProcess && $0.layer == 0 && $0.frame.contains(point) }
+        return windows.first { ($0.processID != ownProcess || includedWindowIDs.contains($0.windowID)) && $0.layer == 0 && $0.frame.contains(point) }
     }
     public static func windowCrop(region: CGRect, window: CGRect, pixels: CGSize) -> CGRect {
         CGRect(x: (region.minX-window.minX)*pixels.width/window.width,y: (region.minY-window.minY)*pixels.height/window.height,

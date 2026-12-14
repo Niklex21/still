@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.3.0 Preview 1
+
+Build 36 · December 14, 2026
+
+### Getting started
+
+- Take the shortest path with **Use Defaults** or choose **Customize** to review shortcuts, the floating shelf and launch at login. Skip setup any time and reopen it from **Help → Quick Start**.
+- Use ⇧⌘4 and ⇧⌘3 for Still after releasing them in macOS. Still checks for conflicts before switching and can restore your previous keys.
+- Open Settings with **⌘,**, the gear next to Library search or the Still menu. Closing the last window leaves capture shortcuts running in the menu bar.
+- The new Dock icon has a single sky-blue background and supports light, dark and tinted appearances.
+
+### The floating shelf
+
+- Swipe sideways over a preview to tuck the shelf away without losing the queue. Restore it with the handle or **⌥⇧−**.
+- Choose preview size, starting corner and growth direction in **Settings → Shelf**.
+- Click any corner of the sample screenshot in **Settings → Controls** to assign an action. Switch to **Holding ⌥ Option** to configure the other four. The recorder adds ⌥ for you, so pressing K records ⌥K. Hide shortcut hints without disabling the keys.
+- A purple lock distinguishes private captures during selection, on previews and in the stack. Timestamps are easier to read on busy images.
+
+### Capture, markup and search
+
+- Capture Still’s own windows while keeping floating previews and pins out of the screenshot.
+- Add a background to a single screenshot in the editor. New window captures keep the unframed original so you can replace or remove the background later.
+- Change tools with a single letter. Arrows end at the point you choose. Repeated saves preserve the source pixels. Export shows final dimensions and a maximum width field.
+- Browse the Library by day, app, pinned or edited screenshots. Choose a thumbnail size, favorite a screenshot or select two to compare. Thumbnails load in the background and search waits for results before showing an empty state.
+
+### Website and Raycast
+
+- Try the [interactive shelf, markup and search demos](https://still.nikanov.me/) and follow the [Raycast guide](https://still.nikanov.me/guide/#raycast).
+- Updated two dependencies in the bundled Raycast extension to address security advisories.
+
 ## [1.2.0 Preview 1](https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1)
 
 Released November 16, 2026 (build 31).

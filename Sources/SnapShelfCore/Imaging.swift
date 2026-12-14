@@ -6,8 +6,8 @@ public enum Imaging {
     /// Frames a window capture on a subtle backdrop, without scaling its pixels.
     public static func frameWindow(_ image: CGImage, background: CGImage? = nil, style: FrameBackground = .gradient,
                                    color: CGColor = CGColor(red: 0.6, green: 0.7, blue: 0.85, alpha: 1),
-                                   padding: Double = 0.08, shadow: Bool = true, dimming: Double = 0) throws -> CGImage {
-        let margin = max(48, Int(Double(max(image.width, image.height)) * min(0.20, max(0.03, padding))))
+                                   padding: Double = 0.08, shadow: Bool = true, dimming: Double = 0, minimumMargin: Int = 48) throws -> CGImage {
+        let margin = max(min(48, max(1, minimumMargin)), Int(Double(max(image.width, image.height)) * min(0.20, max(0.03, padding))))
         let width = image.width + margin * 2, height = image.height + margin * 2
         guard width <= 30_000, height <= 30_000, width * height <= 150_000_000,
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw ImageError.tooLarge }
@@ -44,8 +44,16 @@ public enum Imaging {
         }
         return provider
     }
-    public static func load(_ url: URL) throws -> CGImage {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+    public static func load(_ url: URL, forEditing: Bool = false) throws -> CGImage {
+        // The editor can atomically replace this URL many times during one
+        // session. A lazy, URL-backed provider may lose its pixels after save.
+        let provider: CGImageSource?
+        if forEditing {
+            provider = CGImageSourceCreateWithData(try Data(contentsOf: url) as CFData, nil)
+        } else {
+            provider = CGImageSourceCreateWithURL(url as CFURL, nil)
+        }
+        guard let source = provider,
               let properties = CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
               width > 0, height > 0 else { throw ImageError.invalid }

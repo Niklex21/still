@@ -1,9 +1,12 @@
 import AppKit
+import SnapShelfCore
 
 /// Stores an edge anchor, independent of screenshot size and screen resolution.
 enum PanelPlacement {
-    static func shelfFrame(size: CGSize, screen: CGRect, origin: CGPoint?) -> CGRect {
-        clamped(CGRect(origin: origin ?? CGPoint(x: screen.minX + 20, y: screen.minY + 20), size: size), to: screen)
+    static func shelfFrame(size: CGSize, screen: CGRect, origin: CGPoint?, corner: ActionCorner = .bottomLeft) -> CGRect {
+        let start = CGPoint(x: corner.right ? screen.maxX - size.width - 20 : screen.minX + 20,
+                            y: corner.top ? screen.maxY - size.height - 20 : screen.minY + 20)
+        return clamped(CGRect(origin: origin ?? start, size: size), to: screen)
     }
     static func pinFrame(size: CGSize, screen: CGRect, anchor: CGPoint?, depth: Int) -> CGRect {
         let anchor = anchor ?? CGPoint(x: screen.maxX - 24, y: screen.minY + 24)
