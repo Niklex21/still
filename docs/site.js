@@ -67,7 +67,7 @@
   }
 
   function centerControls() {
-    if (shelf.classList.contains("stacked") || !cards.some(card => positions.has(card))) {
+    if (!shelf.classList.contains("stacked") && !cards.some(card => positions.has(card))) {
       for (const property of ["--controls-x", "--grip-bottom", "--reset-top"]) shelf.style.removeProperty(property)
       return
     }
@@ -134,7 +134,7 @@
   }
 
   function applyStack(stacked, restoring = false) {
-    const handle = restoring ? null : footprints().handle
+    const handle = restoring || !positions.size ? null : footprints().handle
     shelf.classList.toggle("stacked", stacked)
     grip.setAttribute("aria-expanded", String(!stacked))
     grip.setAttribute("aria-label", stacked ? "Spread screenshots" : "Stack screenshots")
@@ -225,8 +225,10 @@
   window.addEventListener("blur", () => finishDrag(true))
   let previousWidth = window.innerWidth
   window.addEventListener("resize", () => {
-    if (previousWidth !== window.innerWidth && positions.size) resetShelf()
+    if (previousWidth === window.innerWidth) return
     previousWidth = window.innerWidth
+    if (positions.size) resetShelf()
+    else if (shelf.classList.contains("stacked")) centerControls()
   })
   document.documentElement.classList.add("enhanced")
 

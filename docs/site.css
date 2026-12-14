@@ -496,7 +496,6 @@ canvas:focus-visible { outline-offset: -3px }
   .snap:nth-of-type(3) { --rest: -7cqw; --angle: 8deg; left: -84%; z-index: 1 }
   .shelf .snap.held, .shelf .snap:focus-visible { z-index: 100 }
   .grip { bottom: var(--grip-bottom, calc(100% + 9cqw)); height: 42px }
-  .shelf.stacked .grip { bottom: calc(100% + 9cqw) }
   .shelf.stacked .snap:first-of-type { --x: 54%; --angle: -6deg; --rest: 0px }
   .shelf.stacked .snap:nth-of-type(2) { --x: 2%; --angle: 0deg; --rest: -2.4cqw }
   .shelf.stacked .snap:nth-of-type(3) { --x: -49%; --angle: 6deg; --rest: -4.2cqw }
