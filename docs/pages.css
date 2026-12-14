@@ -1,0 +1,77 @@
+/* The guide uses the home page's typography, navigation and credits. */
+.subpage { --u: 11px }
+.masthead { text-align: center; padding-bottom: clamp(70px, 8.1vw, 152px) }
+.masthead .topbar { margin-inline: auto }
+.masthead nav { font-weight: 570; letter-spacing: -.035em; font-size: clamp(16px, 1.45vw, 22px) }
+.masthead .github { font-size: 1em }
+.masthead h1 {
+  font-size: clamp(52px, 8.8vw, 142px);
+  margin: clamp(32px, 3.4vw, 60px) auto 0;
+}
+.masthead p {
+  text-wrap: balance; letter-spacing: -.037em; max-width: 24em;
+  line-height: 1.23; margin: .7em auto 1.12em; padding-inline: 20px;
+  font-size: clamp(19px, 2vw, 32px);
+}
+.down-link {
+  width: 48px; height: 48px; margin: auto; color: var(--ink);
+  border-radius: 100px; background: #ffffff9e; box-shadow: 0 1px 6px #173f5a0e;
+  display: grid; place-items: center; transition: transform .3s var(--ease), background-color .3s;
+}
+.down-link:hover { background: white; transform: translateY(4px) }
+.subpage .footer { border-top: 1px solid var(--hairline) }
+.subpage main { width: min(89vw, 1120px); margin: clamp(55px, 6vw, 98px) auto clamp(72px, 9vw, 142px) }
+.guide-grid { display: grid; grid-template-columns: 22% minmax(0, 1fr); align-items: start; gap: 8% }
+.topics {
+  display: flex; flex-direction: column; gap: 4px; align-items: stretch; position: sticky; top: 40px;
+  padding: 0; font-size: clamp(15px, 1.32vw, 18px); font-weight: 540;
+}
+.topics a { border-radius: 10px; padding: .6em .85em; text-decoration: none; color: var(--muted); transition: color .2s, background-color .25s }
+.topics a:hover { color: var(--ink); background: var(--paper) }
+.topics a[aria-current] { color: var(--blue); background: #e7f2ff }
+.reader section + section { margin-top: clamp(50px, 4.8vw, 86px); border-top: 1px solid var(--hairline); padding-top: clamp(42px, 4vw, 72px) }
+.reader h2 { font-size: clamp(40px, 4.7vw, 72px); margin-bottom: .48em; text-wrap: balance; line-height: 1.02 }
+.reader p, .reader li { font-size: clamp(17px, 1.52vw, 21px); line-height: 1.54; color: var(--muted); text-wrap: pretty }
+.reader strong { font-weight: 610; color: var(--ink) }
+.reader .download { margin-block: 1.6em .6em }
+.reader #release-info { display: block; margin: 0; font-size: 15px; color: var(--muted) }
+.reader ol { margin: 32px auto 24px; padding-left: 1.43em }
+.reader li { padding-left: .35em }
+.reader li + li, .reader p + p { margin-top: .88em }
+.reader li::marker { font-weight: 620; color: var(--ink) }
+.reader figure { margin: 2em 0 }
+.reader figure img { width: 100%; border: 1px solid #08090c0b; border-radius: 20px }
+.reader figcaption { margin-top: 1em; text-wrap: pretty }
+.reader figcaption a { display: inline }
+.reader .text-link { font-size: clamp(18px, 1.5vw, 22px); margin-top: 1.2em }
+.key-list { margin-block: 1.7em; border-top: 1px solid var(--hairline) }
+.key-list div { display: flex; justify-content: space-between; align-items: center; gap: 1em; padding-block: .81em; border-bottom: 1px solid var(--hairline) }
+.key-list dd { margin: 0; white-space: nowrap }
+.key-list kbd { font-size: .94em }
+.reader .transcript { margin: 1em 0 0; padding: 0; list-style: none }
+.transcript li { display: grid; grid-template-columns: 70px minmax(0,1fr); gap: 1em; border-bottom: 1px solid var(--hairline); padding-block: 1em; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.5; color: var(--muted) }
+.reader .transcript li + li { margin-top: 0 }
+.transcript span { font-variant-numeric: tabular-nums; font-weight: 620; color: var(--ink) }
+@media (max-width: 800px), (max-height: 460px) {
+  .guide-grid { display: block }
+  .topics { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; margin-bottom: 44px }
+  .topics a { background: var(--paper) }
+}
+@media (max-width: 700px) {
+  .masthead { background-size: auto 100%; padding-bottom: 86px }
+  .masthead nav { gap: 16px; font-size: 15px }
+  .masthead h1 { font-size: 13vw; margin-top: 40px }
+  .masthead p { margin-bottom: 1.3em }
+  .masthead .download { font-size: 18px }
+  .subpage main { margin-top: 42px }
+  .reader h2 { font-size: clamp(35px, 9.45vw, 50px) }
+  .reader figure { margin: 1.35em 0 }
+  .reader figure img { border-radius: 13px }
+  .key-list { font-size: 15px }
+  .key-list div:first-child { flex-wrap: wrap; gap: .55em }
+  .transcript li { grid-template-columns: 50px 1fr; gap: .6em }
+}
+@media (max-width: 380px) { .masthead nav a:first-child { display: none } }
+@media (prefers-reduced-motion: reduce) {
+  .down-link:hover { transform: none }
+}

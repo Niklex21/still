@@ -8,13 +8,13 @@
     </title>
     <meta
       name="description"
-      content="Install the free Still app on macOS. Learn capture shortcuts, drag and drop, scrolling screenshots, OCR, editable markup and walkthroughs."
+      content="Install the free Still app on macOS. Learn capture shortcuts, drag and drop, scrolling screenshots, OCR, editable markup, Raycast and walkthroughs."
     />
-    <link rel="canonical" href="https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/" />
+    <link rel="canonical" href="https://still.nikanov.me/guide/" />
     <link
       rel="sitemap"
       type="application/xml"
-      href="https://still-for-mac.alekseynikanov-21.chatgpt.site/sitemap.xml"
+      href="https://still.nikanov.me/sitemap.xml"
     />
     <meta property="og:type" content="website" />
     <meta
@@ -23,194 +23,176 @@
     />
     <meta
       property="og:description"
-      content="Install the free Still app on macOS. Learn capture shortcuts, drag and drop, scrolling screenshots, OCR, editable markup and walkthroughs."
+      content="Install the free Still app on macOS. Learn capture shortcuts, drag and drop, scrolling screenshots, OCR, editable markup, Raycast and walkthroughs."
     />
-    <meta property="og:url" content="https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/" />
+    <meta property="og:url" content="https://still.nikanov.me/guide/" />
     <meta
       property="og:image"
-      content="https://still-for-mac.alekseynikanov-21.chatgpt.site/launch-kit/social-card.jpg"
+      content="https://still.nikanov.me/assets/social-card.jpg?v=sky1"
     />
     <meta
       property="og:image:alt"
-      content="Still for Mac with its native editor and a coastal field guide screenshot"
+      content="Three Still previews over a blue sky. Screenshots that stick around."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../launch-kit/icon.png" />
-    <link rel="stylesheet" href="../site.css" />
+    <link rel="icon" href="../assets/icon.png" />
+    <link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../site.css?v=sky7">
+    <link rel="stylesheet" href="../pages.css?v=sky2">
+    <script src="../pages.js" defer></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
         "headline": "Still user guide",
-        "url": "https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/",
-        "about": { "@id": "https://still-for-mac.alekseynikanov-21.chatgpt.site/#app" }
+        "url": "https://still.nikanov.me/guide/",
+        "about": { "@id": "https://still.nikanov.me/#app" }
       }
     </script>
   </head>
-  <body>
+  <body class="subpage guide">
     <a href="#main" class="skip">Skip to content</a>
-    <div class="wrap">
-      <header>
-        <a class="brand" href="../"
-          ><img
-            src="../launch-kit/icon.png"
-            alt=""
-            width="36"
-            height="36"
-          />Still</a
-        >
+    <div class="sky masthead">
+      <header class="topbar">
+        <a class="brand" href="../" aria-label="Still home"><img src="../assets/mark.png" width="62" height="62" alt="">Still</a>
         <nav aria-label="Main">
-          <a href="../guide/">Guide</a><a href="../launch-kit/">Launch kit</a
-          ><a href="https://github.com/Niklex21/still">GitHub ↗</a>
+          <a href="../#features">Watch demo</a>
+          <a class="github" href="https://github.com/Niklex21/still"><img src="../assets/icons/github.svg" width="26" height="26" alt="">GitHub</a>
         </nav>
       </header>
-      <main class="reader" id="main">
-        <h1>Your first five minutes with Still.</h1>
-        <p class="lede">
-          Install Still, capture a detail and hand it to another app. The
-          menu-bar icon gives you access to every capture mode.
-        </p>
-        <nav aria-label="Guide sections">
-          <a href="#install">Install</a><a href="#shelf">Capture &amp; share</a
-          ><a href="#markup">Markup</a><a href="#history">Local search</a
-          ><a href="#scroll">Scrolling</a><a href="#batch">Walkthroughs</a>
+      <h1>Get started.</h1>
+      <p>Your first five minutes with Still.</p>
+      <a href="#install" class="down-link" aria-label="Go to installation"><img src="../assets/icons/arrow-down.svg" width="25" height="25" alt=""></a>
+    </div>
+    <main id="main">
+      <div class="guide-grid">
+        <nav class="topics" aria-label="Guide sections">
+          <a href="#install">Install Still</a>
+          <a href="#shelf">Capture and share</a>
+          <a href="#markup">Mark it up</a>
+          <a href="#history">Search History</a>
+          <a href="#raycast">Raycast</a>
+          <a href="#scroll">Scrolling capture</a>
+          <a href="#batch">Walkthroughs</a>
+          <a href="#share">Export and upload</a>
+          <a href="#transcript">Demo transcript</a>
         </nav>
-        <h2 id="install">Install Still</h2>
-        <a
-          class="button"
-          href="https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg"
-          >Download for Mac <span aria-hidden="true">↓</span></a
-        >
-        <ol>
-          <li>
-            Download the universal DMG, open it, then drag Still into
-            Applications. Open Still from Applications.
-          </li>
-          <li>
-            This preview is unnotarized. If macOS displays “Still Not Opened,”
-            choose Done. After verifying the source and deciding you trust the
-            download, go to System Settings → Privacy &amp; Security → Open
-            Anyway and confirm. The
-            <a
-              href="https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1"
-              >release page</a
-            >
-            includes a SHA-256 checksum. You can also
-            <a href="https://github.com/Niklex21/still#build-and-install"
-              >build the release from source</a
-            >.
-          </li>
-          <li>
-            Choose Capture Region in the Still menu. Allow Still in System
-            Settings → Privacy &amp; Security → Screen &amp; System Audio
-            Recording. Reopen Still if macOS asks.
-          </li>
-          <li>
-            Quick Start shows your current shortcuts. Choose Done to dismiss it,
-            or reopen it later from Help. Change any binding in Settings →
-            Shortcuts.
-          </li>
-        </ol>
-        <h2 id="shelf">Capture and share</h2>
-        <p>
-          Press <kbd>⌥⇧1</kbd> (Option–Shift–1), drag around a region and
-          release. Up to three recent captures appear separately. Older pending
-          ones stack behind them.
-        </p>
-        <figure>
-          <img
-            src="../launch-kit/shelf-detail.jpg"
-            width="700"
-            height="500"
-            alt="Three field guide screenshots waiting on the shelf"
-          />
-          <figcaption>
-            Drag a screenshot to share it. Drag the center of the handle above
-            it to move the entire shelf.
-          </figcaption>
-        </figure>
-        <p>
-          Drop a preview into a chat, a document or an upload target. A
-          successful drop removes it from the queue. A canceled drag leaves it
-          ready. Hover and press <kbd>⌘C</kbd> to copy for sharing or
-          <kbd>⌘Delete</kbd> to dismiss it into History.
-        </p>
-        <p>
-          Press <kbd>⌥⇧−</kbd> to collapse or restore the shelf. To use an
-          Upload button, hover the image, hold Option and choose Prepare for
-          Upload. In the file chooser press <kbd>⌘⇧G</kbd>, paste the path and
-          press Return.
-        </p>
-        <h2 id="markup">Annotate and extract text</h2>
-        <p>
-          Double-click a capture to edit it. Add an arrow or a numbered pin,
-          then press <kbd>⌘S</kbd>. Reopen the capture and choose Select to move
-          your mark. Hold Shift while drawing for a square or circle.
-        </p>
-        <img
-          loading="lazy"
-          src="../launch-kit/editor.png"
-          width="1000"
-          height="680"
-          alt="Still editor with a numbered pin and arrow pointing to a spot on the map"
-        />
-        <p>
-          Choose Select Text to copy part of a line, or hover a preview and
-          press <kbd>⌥⌘E</kbd> to copy its recognized text. For redaction, check
-          suggested masks and share the rendered image. The original and
-          editable base remain in your local library.
-        </p>
-        <h2 id="history">Find an earlier screenshot</h2>
-        <p>
-          Open History from the clock on the shelf. Search for words in a
-          screenshot, its title or a note. Filter by source app, capture type or
-          date. Still recognizes text locally with Apple Vision. Smart Search
-          can also use the Mac’s English sentence model. Optional image
-          descriptions require a supported Apple Intelligence Mac and model.
-        </p>
-        <p>
-          <a href="https://github.com/Niklex21/still#raycast"
-            >Import the optional Raycast extension</a
-          >
-          to search the same library from your launcher. To keep a sensitive
-          capture out of the library, choose Private Region before capturing.
-        </p>
-        <h2 id="scroll">Capture a scrolling page</h2>
-        <p>
-          Press <kbd>⌥⇧4</kbd> and select the scrolling content. Scroll down
-          with some overlap between views. The preview grows beside the
-          selection. If it stops growing, scroll back until the images overlap
-          and continue more slowly. Click the checkmark or press the shortcut
-          again to finish.
-        </p>
-        <h2 id="batch">Turn screenshots into a walkthrough</h2>
-        <p>
-          In History choose Select, pick your screenshots and choose Create
-          Walkthrough. Reorder the steps, add captions and export a multipage
-          PDF, composite PNG or Markdown with images. Choose Compare with two
-          images to inspect differences.
-        </p>
-        <p>
-          <a href="https://github.com/Niklex21/still#the-screenshot-workflow"
-            >Full reference and keyboard shortcuts →</a
-          >
-        </p>
-      </main>
-      <footer class="foot">
-        <a class="brand" href="../">Still</a>
-        <div>
-          <a href="https://github.com/Niklex21/still/blob/main/docs/privacy.md"
-            >Privacy</a
-          ><a href="https://github.com/Niklex21/still/blob/main/LICENSE"
-            >MIT license</a
-          ><a
-            href="https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1"
-            >Release notes</a
-          ><a href="https://github.com/Niklex21/still/issues/new/choose"
-            >Report a bug</a
-          >
+        <article class="reader">
+          <section id="install">
+            <h2>Install Still.</h2>
+            <p>Still runs on Apple silicon and Intel Macs with macOS 14 or later. The <a href="https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1">current preview</a> is free and open source. You can also <a href="https://github.com/Niklex21/still#build-and-install">build it yourself</a>.</p>
+            <a class="download" href="https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg" aria-describedby="release-info"><img src="../assets/icons/apple.svg" width="25" height="25" alt="">Download for Mac</a>
+            <p id="release-info">1.2 Preview 1 · Universal DMG · Unnotarized</p>
+            <ol>
+              <li>Open the disk image, drag Still to <strong>Applications</strong> and open it from there.</li>
+              <li>Apple hasn’t notarized this preview, so macOS may block it. Check the <a href="https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1">source and checksum</a>. Only if you trust the download, choose <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security. <a href="https://support.apple.com/en-us/102445">Apple’s guidance</a></li>
+              <li>Choose <strong>Capture Region</strong> in Still’s menu. Allow Still in <a href="https://support.apple.com/guide/mac-help/mchld6aa7d23/mac">Screen &amp; System Audio Recording</a> under Privacy &amp; Security. Reopen Still if asked.</li>
+            </ol>
+            <p>Quick Start shows your current shortcuts. Press Return or Escape to close it. You can reopen it from Help.</p>
+            <p>To change settings, click Still’s viewfinder icon in the Mac menu bar and choose <strong>Settings…</strong>. It stays there after you close the last window.</p>
+          </section>
+          <section id="shelf">
+            <h2>Capture and share.</h2>
+            <p>Press <kbd>⌥⇧1</kbd> (Option–Shift–1). Drag around part of the screen, then release. Take another screenshot. Both will be waiting for you.</p>
+            <figure>
+              <a href="../assets/screenshots/shelf.png?v=sky1"><img src="../assets/screenshots/shelf-detail.jpg?v=sky1" width="1600" height="800" loading="lazy" alt="Three separate screenshots waiting on the floating shelf"></a>
+              <figcaption>Drag an image to share it. Drag the middle of the handle to move the whole shelf.</figcaption>
+            </figure>
+            <p>Up to three new screenshots appear separately. Older pending shots stack behind them. Drop one into a message to remove it from the queue. If you cancel, it stays put. To keep one above your other windows, hover over it and press <kbd>⌘P</kbd>.</p>
+            <dl class="key-list">
+              <div><dt>Region, window or main screen</dt><dd><kbd>⌥⇧1</kbd> <kbd>⌥⇧2</kbd> <kbd>⌥⇧3</kbd></dd></div>
+              <div><dt>Show or hide the shelf</dt><dd><kbd>⌥⇧0</kbd></dd></div>
+              <div><dt>Collapse or restore it</dt><dd><kbd>⌥⇧−</kbd></dd></div>
+              <div><dt>Copy for sharing while hovering</dt><dd><kbd>⌘C</kbd></dd></div>
+              <div><dt>Dismiss a preview and keep it in History</dt><dd><kbd>⌘⌫</kbd></dd></div>
+              <div><dt>Move the screenshot and original to Trash immediately</dt><dd><kbd>⌥⌘⌫</kbd></dd></div>
+            </dl>
+            <p>Hold Option over a preview to see more actions. You can change these defaults in <strong>Settings → Shortcuts</strong>.</p>
+          </section>
+          <section id="markup">
+            <h2>Mark it up.</h2>
+            <p>Double-click a screenshot. Draw an arrow, circle a detail or add a numbered pin. Hold Shift to draw a perfect circle or square. Press <kbd>⌘S</kbd> to save.</p>
+            <figure>
+              <a href="../assets/screenshots/editor.png?v=sky1"><img src="../assets/editor.webp" loading="lazy" width="1730" height="1496" alt="The pen tool in Still’s editor with a red circle around a radio button"></a>
+              <figcaption>Choose Select to move or resize a saved mark. Double-click a pin or text to change its wording.</figcaption>
+            </figure>
+            <p>Choose <strong>Select Text</strong> and drag across the words you need. To copy all recognized text from a preview, hover and press <kbd>⌥⌘E</kbd>.</p>
+            <p>Use <strong>Redact</strong> to cover private details. Check suggested redactions for anything missed, then inspect the exported image before sharing. The original and editable base stay in your local library.</p>
+            <a class="text-link" href="../#markup">Try markup in your browser <img src="../assets/icons/arrow-up-right.svg" alt=""></a>
+          </section>
+          <section id="history">
+            <h2>Find it again.</h2>
+            <p>Pick <strong>Search Library</strong> from the menu bar, or press <kbd>⌘F</kbd> in Still. Type a word you remember seeing. Still reads the text in each screenshot on your Mac. You can also search notes and titles, or narrow the results by app, date and capture type.</p>
+            <figure>
+              <a href="../assets/screenshots/library.png?v=sky2"><img src="../assets/screenshots/history-detail.jpg?v=sky2" width="1600" height="1246" loading="lazy" alt="Six screenshots in History, including an orange ticket for Type Week"></a>
+              <figcaption>The ticket says June 21. <a href="../#search">Try searching for “June”</a>.</figcaption>
+            </figure>
+            <p>Even a photo with no text can turn up in a search. In the <a href="../#features">demo</a>, typing “red wildflowers” finds a photo Still described as “a group of red poppies against a blue sky.”</p>
+            <p>To try this, open <strong>Settings → Search</strong> and turn on <strong>Analyze images locally</strong>. Still generates descriptions on your Mac using Apple Intelligence. This requires a supported vision model on macOS 27 or later. Choose <strong>Show Description</strong> to review an image.</p>
+            <p>In History, enable <strong>Smart Search</strong> under <strong>Filters</strong> to match related English phrases. Text recognition works without Apple Intelligence.</p>
+            <p>For a capture you want to keep out of History, choose <strong>Private Region</strong> before taking it.</p>
+          </section>
+          <section id="raycast">
+            <h2>Still for Raycast.</h2>
+            <p>The optional extension comes with Still. You import it once from a local folder. You’ll need <a href="https://www.raycast.com/">Raycast</a>, a signed-in account and <a href="https://nodejs.org/">Node.js</a> (we recommend version 24).</p>
+            <ol>
+              <li>Install Still in <strong>Applications</strong>. In Still, go to <strong>Settings → General</strong> and click <strong>Open Raycast Extension Folder</strong>.</li>
+              <li>In Finder, press <kbd>⌘↑</kbd> to go up one level. Copy the entire <strong>Raycast</strong> folder to Documents. Keep that copy there so Raycast can use it.</li>
+              <li>Run <strong>Import Extension</strong> in Raycast and choose the copy in Documents. Then choose the <strong>Search Screenshots</strong> command labeled <strong>Still</strong>.</li>
+            </ol>
+            <p>Type a word from a screenshot or describe what you remember. You can filter by app, date or favorites. With a result selected, try these actions.</p>
+            <dl class="key-list">
+              <div><dt>Copy the image</dt><dd><kbd>Return</kbd></dd></div>
+              <div><dt>Copy recognized text</dt><dd><kbd>⇧⌘C</kbd></dd></div>
+              <div><dt>Annotate in Still</dt><dd><kbd>⌘E</kbd></dd></div>
+              <div><dt>Prepare for upload</dt><dd><kbd>⌘U</kbd></dd></div>
+            </dl>
+            <p>Use the extension’s <strong>Capture Screenshot</strong> or <strong>Capture Scrolling Screenshot</strong> command to send a capture to Still’s floating shelf. <strong>Show Screenshot Shelf</strong> brings it back so you can mark up a shot or drag it into another app. <a href="https://github.com/Niklex21/still#raycast">See the extension source and setup notes</a>.</p>
+          </section>
+          <section id="scroll">
+            <h2>Capture a long page.</h2>
+            <p>Press <kbd>⌥⇧4</kbd> and select just the part that scrolls. Leave out fixed headers and floating buttons when you can. Scroll down slowly. A live preview grows beside your selection.</p>
+            <p>If the preview stops growing, move back until the two views overlap, then continue in smaller steps. Press the shortcut again or click the checkmark to finish. Check the joins before sharing.</p>
+          </section>
+          <section id="batch">
+            <h2>Make a walkthrough.</h2>
+            <p>Open History, choose <strong>Select</strong>, pick your screenshots and click <strong>Create Walkthrough</strong>. Put the steps in order and add captions. Save the project to edit it again later.</p>
+            <p>Export a single PNG, a PDF with a page for each step or a Markdown folder with the images. To inspect two versions, choose <strong>Compare</strong> and drag the divider. To export both in one image, choose <strong>Side by Side</strong>.</p>
+          </section>
+          <section id="share">
+            <h2>Export and upload.</h2>
+            <p>Hover and press <kbd>⌘S</kbd> to export a PNG, JPEG or HEIC. Choose a scale or maximum width and check the final dimensions. For a full-size copy on the clipboard, hover and press <kbd>⌥⌘C</kbd>.</p>
+            <p>If a site only has an Upload button, use <strong>Prepare for Upload</strong> or hover and press <kbd>⌥⌘P</kbd>. Still copies a file path. Open the site’s file picker, press <kbd>⇧⌘G</kbd>, paste with <kbd>⌘V</kbd> and press Return. You choose when to upload it.</p>
+            <a href="https://github.com/Niklex21/still#the-screenshot-workflow" class="text-link">All shortcuts and workflows <img src="../assets/icons/arrow-up-right.svg" alt=""></a>
+          </section>
+          <section id="transcript">
+            <h2>Demo transcript.</h2>
+            <p>The <a href="../#features">22-second demo</a> uses the Still interface, sample screenshots and a staged message. The original score, “Lift,” has no narration.</p>
+            <ol class="transcript">
+              <li><span>0:00</span><div><strong>Screenshots.</strong> The Option, Shift and 1 keys click in time with three notes. A shutter snaps three times.</div></li>
+              <li><span>0:02</span><div><strong>Screenshots that stick around.</strong> Poppies, a festival ticket and a radio settle on the shelf. Each preview has a timestamp.</div></li>
+              <li><span>0:04</span><div><strong>Drag one. Keep two.</strong> The orange ticket drops into a message that reads “Here’s the pass.” The other two previews stay put.</div></li>
+              <li><span>0:06</span><div><strong>Right here.</strong> The view zooms in on the radio. A red pen circles the orange button. An arrow sweeps into the editor and points to the circle.</div></li>
+              <li><span>0:10</span><div><strong>No text? Search by meaning.</strong> The beat drops out as the keys spell “red wildflowers.” The music returns. History shows one result, the poppies from the opening shot.</div></li>
+              <li><span>0:14</span><div><strong>On-device AI.</strong> The photo appears beside the description Still generated on a Mac. “A group of red poppies against a blue sky.” A red stroke underlines “red poppies” while the query remains visible.</div></li>
+              <li><span>0:17</span><div><strong>Free. Open source.</strong> Six screenshots fold into the Still icon.</div></li>
+              <li><span>0:20</span><div><strong>Get Still for Mac.</strong> Free and open source. The final chord rings out over github.com/Niklex21/still.</div></li>
+            </ol>
+          </section>
+        </article>
+      </div>
+    </main>
+    <footer class="footer">
+        <div class="footer-inner">
+          <a class="signature" href="https://github.com/Niklex21/still" aria-label="Made with love in SF. Still on GitHub">Made with <img src="../assets/icons/heart.svg" width="18" height="18" alt="love"> in SF</a>
+          <nav aria-label="Footer">
+            <a href="../">Home</a>
+            <a href="#raycast">Raycast</a>
+            <a href="https://github.com/Niklex21/still/blob/main/docs/privacy.md">Privacy</a>
+            <a href="https://github.com/Niklex21/still/issues/new/choose">Report a bug</a>
+            <a href="https://github.com/Niklex21/still">GitHub</a>
+          </nav>
         </div>
       </footer>
-    </div>
   </body>
 </html>

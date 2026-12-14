@@ -1,41 +1,70 @@
 # Still for Mac
 
-**A completely free, local screenshot tool for Mac.** Capture a detail, mark it up and drag it into another app. Still keeps the next few screenshots on a floating shelf and makes older captures searchable on your Mac. No account or subscription.
+**Screenshots that stick around.** Still is a free, open-source screenshot app for Mac. Take a few screenshots in a row, drag one into a message, mark up another and leave the rest on the shelf. You can find them again from Still or [Raycast](#raycast).
 
-[**Download for Mac**](https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg) · [Website](https://still-for-mac.alekseynikanov-21.chatgpt.site/) · [First five minutes](https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/) · [Watch the tour](https://still-for-mac.alekseynikanov-21.chatgpt.site/launch-kit/)
+[**Download for Mac**](https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg) · [Watch the 22-second demo](https://still.nikanov.me/#features) · [Try Still in your browser](https://still.nikanov.me/) · [Raycast extension](#raycast) · [Build from source](#build-and-install)
 
-[![Still’s native editor with a numbered feedback pin on a coastal field guide](docs/launch-kit/social-card.jpg)](https://still-for-mac.alekseynikanov-21.chatgpt.site/)
+[![Still’s floating shelf with three separate screenshots of poppies, a design layout and a swimmer. Each preview shows its capture time.](docs/assets/screenshots/shelf-detail.jpg)](docs/assets/screenshots/shelf.png)
 
 ## Download
 
-**[Download Still 1.2 Preview 1 for Mac (.dmg)](https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg)** · [Release notes](https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1)
+[Still 1.2 Preview 1](https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1) runs on Apple silicon and Intel Macs with **macOS 14 or later**. The [universal DMG](https://github.com/Niklex21/still/releases/download/v1.2.0-preview.1/Still-1.2.0-preview.1-universal.dmg) contains the whole app. No account, subscription or developer tools required.
 
-Open the DMG, drag **Still** into **Applications**, then launch it. The app is self-contained; no developer tools or Node.js are needed. The universal download includes Apple Silicon and Intel code. From Still 1.1 Preview 2 or later, choose **Check for Updates…** in the Still menu. For earlier versions, install the update from the DMG.
+1. Open the DMG, drag **Still** to **Applications** and open it there.
+2. This preview is ad hoc signed and **hasn’t been notarized by Apple**. If macOS blocks it, check the [release and checksum](https://github.com/Niklex21/still/releases/tag/v1.2.0-preview.1). Only if you trust the download, choose **Open Anyway** in **System Settings → Privacy & Security**. [Apple’s guide](https://support.apple.com/en-us/102445)
+3. Choose **Capture Region** from Still’s menu bar icon. Grant **Screen & System Audio Recording** access to Still and reopen it if prompted.
 
-**First launch on macOS.** This preview is ad-hoc signed and unnotarized. If macOS shows “Still Not Opened,” click **Done**. If you trust this download, open **System Settings → Privacy & Security → Open Anyway** and confirm. On your first capture, allow **Still** under **Screen & System Audio Recording**, then reopen it if prompted. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)
+Already using Still 1.1 Preview 2 or later? Choose **Check for Updates…** from the Still menu. For earlier versions, use the DMG.
 
-[![Checks](https://github.com/Niklex21/still/actions/workflows/checks.yml/badge.svg)](https://github.com/Niklex21/still/actions/workflows/checks.yml) · [Security policy](SECURITY.md) · [Privacy and local data](docs/privacy.md) · [MIT license](LICENSE)
-
-Prefer to inspect and compile it yourself? Follow [Build and install](#build-and-install); no prebuilt executable or install-from-the-internet script is required.
+[First five minutes](https://still.nikanov.me/guide/) · [Privacy](docs/privacy.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [![Checks](https://github.com/Niklex21/still/actions/workflows/checks.yml/badge.svg)](https://github.com/Niklex21/still/actions/workflows/checks.yml)
 
 ## What it does
 
-- **Capture:** region, window, main screen, and live scrolling screenshots. Repeat the last region, delay a capture, or take a private region outside History. Center window captures on wallpaper or a customizable background.
-- **Keep screenshots handy:** up to three current previews, with an older queue behind them. Drag images into another app, copy, edit, save, dismiss, or pin them above your windows.
-- **Annotate without losing your edits:** arrows, shapes, freehand drawing, text, highlights, opaque redactions, numbered feedback pins, and reversible cropping. Saved marks stay editable. Zoom/pan, inspect at 100% pixels, and edit text inline.
-- **Extract text:** recognize screenshot text locally, select words or a region, and copy any substring.
-- **Find things again:** search names, OCR, visual descriptions, tags, notes, and source metadata. Filter by application, capture type, time, tags, favorites, queue, or whether text was detected.
-- **Work with batches:** order screenshots, add step titles and captions, build walkthroughs, combine images vertically or side by side, or compare two images with an aligned reveal slider or highlighted differences, adjustable tolerance, and ignored areas.
-- **Export:** PNG, JPEG, or HEIC with scale, maximum pixel width, and compression controls. Copy-for-sharing presets provide 1×, chat-ready, or a file under 2 MB. Destination apps can re-encode the pasted image. Walkthroughs export as a composite PNG, a PDF with one step per page, or Markdown with images.
-- **Stay in your flow:** customizable shortcuts and hover actions, a movable shelf, floating pins, optional launch at login, and Raycast integration.
+Press **⌥⇧1** to capture a region. The newest three screenshots wait on the shelf and older ones stack behind them. Drag one into another app or hover and press **⌘C** to copy. A successful drop or copy clears that preview and keeps the image in History. Press **⌥⇧0** to bring the shelf back.
 
 ### A look inside
 
-| Floating shelf | Editable markup | Local History |
-| --- | --- | --- |
-| [![Three screenshots on the shelf](docs/launch-kit/shelf-detail.jpg)](docs/launch-kit/shelf.png) | [![Numbered feedback on a map](docs/launch-kit/editor-detail.jpg)](docs/launch-kit/editor.png) | [![History with local screenshot thumbnails](docs/launch-kit/history-detail.jpg)](docs/launch-kit/library.png) |
+| [Mark it up](https://still.nikanov.me/#markup) | [Find it again](https://still.nikanov.me/#search) |
+| --- | --- |
+| [![Still’s editor with a red circle drawn around a radio button.](docs/assets/screenshots/editor-detail.jpg)](docs/assets/screenshots/editor.png) | [![Six screenshots in History, including poppies and a festival ticket.](docs/assets/screenshots/history-detail.jpg)](docs/assets/screenshots/library.png) |
+| Hover and press **⌘E**. Circle a detail, add an arrow, number the steps or cover private text. Reopen a saved edit to move a mark. | Press **⌘F** in Still. Search for a word on a ticket, filter by app or date, or find a photo by what’s in it. |
 
-[Capture and share](https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/#shelf) · [Annotate and extract text](https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/#markup) · [Find a screenshot](https://still-for-mac.alekseynikanov-21.chatgpt.site/guide/#history) · [Launch materials](docs/launch-kit/)
+*These screenshots show the interface in development. The downloadable preview looks a little different.*
+
+Try **“red wildflowers”** in the [sample library](https://still.nikanov.me/#search). The poppy photo has no text. On [supported Macs](#requirements), Still can describe the image locally and Smart Search can match related phrases. You can inspect the description. Text recognition works without Apple Intelligence.
+
+- Capture a [window, a full screen or a scrolling page](https://still.nikanov.me/guide/#scroll). Pin a screenshot above other windows for reference.
+- [Copy text from an image](https://still.nikanov.me/guide/#markup), resize it for sharing or [prepare a file for an upload form](https://still.nikanov.me/guide/#share).
+- [Compare two versions or build a walkthrough](https://still.nikanov.me/guide/#batch) with captions. Export an image, a PDF or Markdown.
+
+See [default shortcuts](#default-shortcuts) and [all screenshot workflows](#the-screenshot-workflow).
+
+## Raycast
+
+Take a screenshot from Raycast and it stays on Still’s floating shelf. Mark it up, drag it into a conversation or leave it there while you capture the next one. Use **Show Screenshot Shelf** to bring the shelf back.
+
+In Raycast, choose the **Search Screenshots** command labeled **Still**. Type a word you remember and preview the match. Press **Return** to copy the image, **⇧⌘C** to copy recognized text, **⌘E** to edit in Still or **⌘U** to prepare the file for upload.
+
+Still bundles the [extension source](Raycast/). Import it once with a signed-in [Raycast](https://developers.raycast.com/basics/getting-started) account and [Node.js](https://nodejs.org/) (version 24 recommended).
+
+1. Install Still in `/Applications`. In **Still → Settings → General**, click **Open Raycast Extension Folder**.
+2. In Finder, press **⌘↑** and copy the entire **Raycast** folder to a writable location such as Documents. Keep that copy in place.
+3. Run **Import Extension** in Raycast and select the copied folder. Try **Search Screenshots**, **Capture Screenshot**, **Capture Scrolling Screenshot** or **Show Screenshot Shelf**.
+
+The extension reads the local index every two seconds. It calls Still for semantic ranking and uses `still://` actions for changes to your library. [Raycast setup guide](https://still.nikanov.me/guide/#raycast)
+
+<details>
+<summary>Run the extension from a source checkout</summary>
+
+From the repository root, run
+
+```sh
+cd Raycast
+npm ci
+npm run dev
+```
+
+</details>
 
 ## Requirements
 
@@ -90,7 +119,7 @@ Keep the same identity across rebuilds where possible. A changed signature can c
 3. Open **Settings → Shortcuts** to choose your keys. If another app owns a shortcut, release it there first; Still reports registration conflicts.
 4. Review **Launch at login** in Settings. Still attempts to enable it on its first normal launch.
 
-In build 10, **Quick Start** appears the first time you open Still. Press **Done**, Return, or Esc to dismiss it. Reopen it anytime in **Help → Quick Start** to see your active shortcuts. **Help → Report a Bug…** opens an editable GitHub issue with the app and macOS versions. **Check for Updates…** looks for signed Still releases and offers to install an available update.
+**Quick Start** appears the first time you open Still. Press **Done**, Return, or Esc to dismiss it. Reopen it anytime in **Help → Quick Start** to see your active shortcuts. **Help → Report a Bug…** opens an editable GitHub issue with the app and macOS versions. **Check for Updates…** looks for signed Still releases and offers to install an available update.
 
 Closing a window leaves the menu-bar app running. **⌘Q closes Still's windows**; **Quit Still** in its menu stops the app and its shortcuts. A login launch starts in the background.
 
@@ -193,27 +222,6 @@ Composite images and captures have a 30,000-pixel dimension limit and a 150-mega
 **Export / Resize** controls format, percentage scale, maximum pixel width, and compressed-format quality. A maximum width of **0** uses the chosen scale without a width cap. Aspect ratio stays locked. JPEG composites transparent pixels on white.
 
 For websites that only accept an Upload button, **Prepare for Upload** copies a file path. In the macOS file chooser, press **⌘⇧G**, paste the path with **⌘V**, and press Return. The corner helper uses the current PNG; the export window can first generate a resized or compressed copy. Neither action uploads a file automatically.
-
-## Raycast
-
-From the repository root:
-
-```sh
-cd Raycast
-npm ci
-npm run dev
-```
-
-Alternatively, use Raycast's **Import Extension** command and select the `Raycast` directory. Install Still at `/Applications/Still.app` before using semantic search.
-
-Available commands:
-
-- **Search Screenshots:** preview images, search text and meaning, filter results, copy images or OCR, annotate, select text, export, inspect descriptions, reveal files, and add items to the shelf.
-- **Capture Screenshot:** start a region capture.
-- **Capture Scrolling Screenshot:** select a scrolling region.
-- **Show Screenshot Shelf:** open the shelf explicitly.
-
-The extension reads the local index, refreshes it every two seconds, and calls Still's read-only search command for semantic ranking. Actions that change library state go through `still://` commands, so Raycast never races the app by writing the index itself. No paid Raycast plan is required for these extension commands.
 
 ## Local data and privacy
 

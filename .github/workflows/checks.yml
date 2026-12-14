@@ -10,6 +10,18 @@ concurrency:
   group: checks-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
+  website:
+    name: Website and README
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check public files, download links and scripts
+        run: |
+          python3 scripts/check-site.py
+          for script in docs/{site,pages,markup}.js; do node --check "$script"; done
   native:
     name: Native workflows and universal DMG
     runs-on: xcode-27
