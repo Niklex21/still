@@ -21,7 +21,8 @@ jobs:
       - name: Check public files, download links and scripts
         run: |
           python3 scripts/check-site.py
-          for script in docs/{site,pages,markup}.js; do node --check "$script"; done
+          for script in docs/*.js; do node --check "$script"; done
+          node scripts/check-site-analytics.mjs
   native:
     name: Native workflows and universal DMG
     runs-on: xcode-27

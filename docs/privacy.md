@@ -2,6 +2,14 @@
 
 Still has no account, analytics SDK, cloud sync, or application server. The app uses Sparkle for user-initiated software updates. OCR uses Apple Vision; semantic text retrieval uses NaturalLanguage; optional image descriptions use the on-device Apple Foundation Models framework on supported Macs. macOS may separately download its system models. Availability and description quality vary. Pause image analysis in Settings; existing descriptions remain local.
 
+## Website visits
+
+The website at [still.nikanov.me](https://still.nikanov.me/) uses the Still project on PostHog US to count page views and clicks on **Download for Mac**. A click indicates interest. It cannot tell us whether someone finished downloading, installed Still or used the app.
+
+The site sends the public page path, event time and a random visit ID. The ID stays in that browser tab’s session storage. It changes after 30 minutes without an event, after 24 hours at most or when a new session starts. Blocking storage can make a visit count more than once. There are no analytics cookies, persistent visitor IDs, session recordings or person profiles. Screenshots, demo annotations, search text, URL parameters and referring pages are excluded. The request asks PostHog to skip geolocation. The project discards client IP addresses, although the network still sees the connection IP.
+
+Enable **Global Privacy Control** or **Do Not Track** in your browser to skip these events. The Mac app has its own opt-in setting. The website does not link these visits to the app.
+
 ## Local files
 
 By default, Still stores its library in `~/Library/Application Support/Still/`. This includes PNG images, immutable originals, editable annotation bases, OCR text, image descriptions, capture timestamps, source application/window names, notes/tags, walkthrough projects, and upload exports. Preferences use macOS UserDefaults. `STILL_DATA_DIR` can select another library for development.

@@ -94,8 +94,14 @@ def check_link(source, value, pages, host):
 def check_site():
     pages = {path: Page(path) for path in DOCS.rglob("*.html")}
     home, guide = DOCS / "index.html", DOCS / "guide/index.html"
-    if not {home, guide} <= pages.keys():
-        raise ValueError("The homepage and guide must both exist.")
+    compare = DOCS / "compare/index.html"
+    if not {home, guide, compare} <= pages.keys():
+        raise ValueError("Keep the homepage, guide and comparison available.")
+    config = json.loads((DOCS / "analytics.json").read_text())
+    release = (ROOT / "Resources/release-usage.env").read_text()
+    token = re.search(r"^STILL_USAGE_TOKEN=(phc_[a-zA-Z0-9_]+)$", release, re.M)
+    if not token or config != {"token": token[1]}:
+        raise ValueError("Use only the public Still ingestion token in the site configuration.")
     for path in DOCS.rglob("*"):
         if path.is_symlink() or path.suffix.lower() == ".zip" or path.name.lower() in {
             "launch-kit", "kit", "private", "social.md", "still-brand-guide.pdf",
@@ -106,8 +112,12 @@ def check_site():
         raise ValueError("Set an absolute canonical URL for the website.")
     if (DOCS / "CNAME").read_text().strip() != host or not (DOCS / ".nojekyll").is_file():
         raise ValueError("Match the GitHub Pages domain to the canonical host and keep .nojekyll.")
-    if any(urlsplit(page.canonical).netloc != host for page in pages.values()):
-        raise ValueError("Use the same canonical domain for every public page.")
+    for path, page in pages.items():
+        relative = path.relative_to(DOCS).as_posix().removesuffix("index.html")
+        if page.canonical != f"https://{host}/{relative}":
+            raise ValueError(f"Use the public HTTPS address for {path}.")
+        if sum(urlsplit(ref).path.split("/")[-1] == "analytics.js" for ref in page.refs) != 1:
+            raise ValueError(f"Include the website counter exactly once in {path}.")
     if f"Sitemap: https://{host}/sitemap.xml" not in (DOCS / "robots.txt").read_text():
         raise ValueError("Point robots.txt at the public sitemap.")
     sitemap = ET.parse(DOCS / "sitemap.xml")
@@ -124,7 +134,7 @@ def check_site():
     for path in [README, DOCS / "llms.txt"]:
         refs[path] = re.findall(r"\]\(([^\s)]+)\)", path.read_text(encoding="utf-8"))
     for path, links in refs.items():
-        if path in (home, guide, README):
+        if path in (home, guide, compare, README):
             assets = {link for link in links if urlsplit(link).path.endswith(".dmg")}
             if assets != downloads:
                 raise ValueError(f"Use the same release in {path} and the metadata: {downloads}")

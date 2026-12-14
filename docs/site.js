@@ -44,25 +44,71 @@
     reset.hidden = false
   }
 
-  function bounds(card) {
+  // The grid keeps its original width even after its children have moved.
+  // Measure the final card positions, including during a stack transition or
+  // repeated arrow presses. Restore animation playback before the next paint.
+  function footprints() {
+    const moving = shelf.getAnimations({ subtree: true })
+      .filter(a => ["transform", "translate", "left", "top", "bottom"].includes(a.transitionProperty))
+      .map(a => [a, a.currentTime])
+    try {
+      for (const [a] of moving) a.currentTime = a.effect.getComputedTiming().endTime
+      const shots = cards.map(card => {
+        const rect = card.getBoundingClientRect()
+        // Ignore the temporary hover lift when placing the handle and Reset.
+        const lift = getComputedStyle(card).getPropertyValue("--lift-y")
+        if (lift.endsWith("px")) rect.y -= parseFloat(lift)
+        return rect
+      })
+      return { row: shelf.getBoundingClientRect(), handle: grip.getBoundingClientRect(), button: reset.getBoundingClientRect(), shots }
+    } finally {
+      for (const [a, time] of moving) a.currentTime = time
+    }
+  }
+
+  function centerControls() {
+    if (shelf.classList.contains("stacked") || !cards.some(card => positions.has(card))) {
+      for (const property of ["--controls-x", "--grip-bottom", "--reset-top"]) shelf.style.removeProperty(property)
+      return
+    }
+    const { row, shots } = footprints()
+    const left = Math.min(...shots.map(r => r.left))
+    const right = Math.max(...shots.map(r => r.right))
+    const top = Math.min(...shots.map(r => r.top))
+    const bottom = Math.max(...shots.map(r => r.bottom))
+    shelf.style.setProperty("--controls-x", (left + right) / 2 - row.left + "px")
+    shelf.style.setProperty("--grip-bottom", row.bottom - top + "px")
+    shelf.style.setProperty("--reset-top", bottom - row.top + 10 + "px")
+  }
+
+  function bounds(card, { handle, button, shots } = footprints()) {
     const current = positions.get(card) || { x: 0, y: 0 }
     const area = hero.getBoundingClientRect()
-    const rect = (card === grip ? shelf : card).getBoundingClientRect()
-    // Keep a grab point on screen, even on a narrow phone.
+    const rects = card === grip ? [...shots, handle, button] : [shots[cards.indexOf(card)]]
+    const top = hero.querySelector(".topbar").getBoundingClientRect().bottom
     return {
       ...current,
-      minX: current.x + area.left + 14 - rect.left,
-      maxX: current.x + area.right - 14 - rect.right,
-      minY: current.y + hero.querySelector(".topbar").getBoundingClientRect().bottom - rect.top + (card === grip ? 48 : 0),
-      maxY: current.y + area.bottom - rect.bottom - (card === grip ? (area.width <= 700 ? area.width * .15 : area.width * .014) + 48 : 16)
+      minX: current.x + area.left + 14 - Math.min(...rects.map(r => r.left)),
+      maxX: current.x + area.right - 14 - Math.max(...rects.map(r => r.right)),
+      minY: current.y + top - Math.min(...rects.map(r => r.top)) + (card === grip ? 0 : handle.height),
+      maxY: current.y + area.bottom - 16 - Math.max(...rects.map(r => r.bottom)) - (card === grip ? 0 : button.height + 10)
     }
+  }
+
+  function fitShelf(previousHandle) {
+    const layout = footprints()
+    const start = bounds(grip, layout)
+    const { handle } = layout
+    const x = clamp(start.x + previousHandle.left - handle.left, start.minX, start.maxX)
+    const y = clamp(start.y + previousHandle.top - handle.top, start.minY, start.maxY)
+    if (Math.abs(x - start.x) > .1 || Math.abs(y - start.y) > .1) move(grip, x, y)
   }
 
   function resetShelf() {
     if (active) finishDrag(true)
     positions.clear()
     shelf.style.removeProperty("translate")
-    applyStack(false)
+    applyStack(false, true)
     for (const card of cards) {
       for (const property of ["--x", "--y", "--tilt", "z-index"]) card.style.removeProperty(property)
     }
@@ -83,10 +129,12 @@
     if (moved) {
       skipClick = card
       if (cancelled) move(card, start.x, start.y)
+      if (card !== grip) centerControls()
     }
   }
 
-  function applyStack(stacked) {
+  function applyStack(stacked, restoring = false) {
+    const handle = restoring ? null : footprints().handle
     shelf.classList.toggle("stacked", stacked)
     grip.setAttribute("aria-expanded", String(!stacked))
     grip.setAttribute("aria-label", stacked ? "Spread screenshots" : "Stack screenshots")
@@ -103,6 +151,8 @@
         card.style.zIndex = saved.layer
       }
     }
+    centerControls()
+    if (handle) fitShelf(handle)
   }
 
   for (const card of [...cards, grip]) {
@@ -151,10 +201,13 @@
       const dir = {ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1]}[event.key]
       if (!dir) return
       event.preventDefault()
+      if (card !== grip && shelf.classList.contains("stacked")) {
+        applyStack(false)
+      }
       const start = bounds(card), step = event.shiftKey ? 60 : 20
-      if (card !== grip && shelf.classList.contains("stacked")) applyStack(false)
       if (card !== grip) card.style.zIndex = ++front
       move(card, clamp(start.x + dir[0] * step, start.minX, start.maxX), clamp(start.y + dir[1] * step, start.minY, start.maxY))
+      if (card !== grip) centerControls()
     })
   }
   grip.addEventListener("click", () => {

@@ -1,0 +1,43 @@
+.compare .masthead { padding-bottom: clamp(60px, 6.2vw, 110px) }
+.compare .masthead h1 { font-size: clamp(44px, 7.45vw, 115px); text-wrap: balance; padding: 0 5vw }
+.compare .masthead p { margin-bottom: .5em }
+.compare main { margin-top: clamp(30px, 3.8vw, 60px) }
+.byline, .compare .source { color: var(--muted); font-size: clamp(14px, 1.25vw, 17px) }
+.byline { text-align: center; margin-bottom: 2.2em; text-wrap: balance }
+.byline span { margin-inline: .4em }
+.byline time { white-space: nowrap }
+.compare table {
+  width: 100%; border-spacing: 0; text-align: left; table-layout: fixed;
+  font-size: clamp(16px, 1.36vw, 20px); line-height: 1.38; letter-spacing: -.027em;
+}
+.compare thead th { padding: 0 1em .8em; color: var(--muted); font-size: .85em; font-weight: 560 }
+.compare thead th:first-child { width: 21% }
+.compare thead th:nth-child(2) { width: 25% }
+.compare thead th:last-child { width: 21% }
+.compare tbody :is(th, td) { border-bottom: 1px solid var(--hairline); padding: 1.25em .85em; vertical-align: top }
+.compare tbody th { padding-top: 1.06em; font-size: 1.18em; letter-spacing: -.045em; font-weight: 670 }
+.compare tbody a { text-decoration: none }
+.compare tbody a:hover { text-decoration: underline }
+.compare tbody tr:first-child { background: #eaf5ff }
+.compare tbody tr:first-child th { color: var(--blue); border-radius: 16px 0 0 16px }
+.compare tbody tr:first-child td:last-child { border-radius: 0 16px 16px 0 }
+.compare tbody tr:first-child > * { border-bottom-color: transparent }
+.compare .reader { width: min(100%, 780px); margin: clamp(64px, 7vw, 110px) auto 0 }
+.compare .reader h2 { font-size: clamp(36px, 4.15vw, 58px); line-height: 1.06 }
+.compare .reader figcaption { color: var(--muted) }
+.compare .reader figure img { aspect-ratio: 2 }
+.compare .source { margin-top: 1.3em }
+@media (max-width: 760px) {
+  .compare .masthead h1 { font-size: min(11.8vw, 66px) }
+  .compare .masthead br { display: none }
+  .compare .masthead p { margin-top: 1em }
+  .compare :is(table, tbody, tr, td, tbody th) { display: block }
+  .compare thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+  .compare table { font-size: 17px }
+  .compare tbody tr { padding: 1.28em .9em; border-bottom: 1px solid var(--hairline) }
+  .compare tbody tr:first-child { border-radius: 16px; border-bottom: none }
+  .compare tbody :is(th, td) { padding: 0; border: 0 }
+  .compare tbody th { font-size: 1.5em; margin-bottom: .3em }
+  .compare td:nth-child(2) { font-weight: 590; margin-bottom: .32em }
+  .compare td:last-child { margin-top: .7em; color: var(--muted); font-size: .91em }
+}

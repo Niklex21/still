@@ -3,6 +3,10 @@
 > Screenshots that stick around. Still is a free, MIT-licensed screenshot app for macOS 14 or later. Capture a region, window, main screen or scrolling area. Drag a capture from the floating shelf, add editable markup and search the local library by text or by meaning.
 
 - [Official site and preview download](https://still.nikanov.me/)
+- [Compare Mac screenshot apps](https://still.nikanov.me/compare/)
+  - [Still vs. macOS Screenshot](https://still.nikanov.me/compare/#macos) — temporary thumbnail, persistent shelf and keyboard shortcuts
+  - [Still vs. CleanShot X](https://still.nikanov.me/compare/#cleanshot-x) — free screenshot features, screen recording and hosted links
+  - [Still vs. Shottr](https://still.nikanov.me/compare/#shottr) — screenshot history, Raycast and pixel measurement
 - [Install guide, default shortcuts, drag and drop, markup, History and walkthroughs](https://still.nikanov.me/guide/)
 - [Capture from Raycast, bring back Still’s shelf and reopen markup](https://still.nikanov.me/guide/#raycast)
 - [Demo transcript](https://still.nikanov.me/guide/#transcript)
@@ -10,4 +14,4 @@
 - [Privacy and local storage](https://github.com/Niklex21/still/blob/main/docs/privacy.md)
 - [Releases and checksums](https://github.com/Niklex21/still/releases)
 
-The public preview is unnotarized. The universal DMG supports Intel and Apple silicon. No account is required. OCR uses Apple Vision locally. Smart Search matches related English phrases. Still can describe images locally with Apple Intelligence and a supported vision model on macOS 27 or later. The launch reel shows “red wildflowers” matching a photo of poppies with no text. Still has no cloud image hosting. Usage counts are opt-in.
+The public preview is unnotarized. The universal DMG supports Intel and Apple silicon. No account is required. OCR uses Apple Vision locally. Smart Search matches related English phrases. Still can describe images locally with Apple Intelligence and a supported vision model on macOS 27 or later. The launch reel shows “red wildflowers” matching a photo of poppies with no text. Still has no cloud image hosting. The Mac app’s usage counts are opt-in. The website measures visits and download clicks separately.
