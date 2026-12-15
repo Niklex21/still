@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Render in a 1200 × 630 viewport at 1× after fonts and images load.
+     Export the viewport as a JPEG at 90% quality. Give new artwork a fresh filename. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Still link preview</title>
+    <link rel="icon" href="../docs/assets/mark.png">
+    <link rel="stylesheet" href="../docs/site.css">
+    <style>
+      /* Keep the logo and the foreground screenshot inside a square center crop. */
+      body { width: 1200px; height: 630px; position: relative; overflow: hidden }
+      .brand { position: absolute; top: 27px; width: 100%; justify-content: center; font-size: 148px; gap: 0 }
+      .brand img { width: 198px; margin: 0 -14px 0 -46px; filter: drop-shadow(0 8px 7px #12579935) }
+      .snap { position: absolute; width: 378px; top: 275px; border-radius: 21px; --rest: 0px;
+        box-shadow: 0 3px 6px #09274214, 0 13px 20px #0a3d6c30, 0 36px 48px -19px #032c547d }
+      .snap.studio { left: 91px; --angle: -8deg; --rest: 0px }
+      .swim { right: 91px; --angle: 8deg }
+      .swim .stamp { right: 3.7%; left: auto }
+      .poppies { top: 240px; width: 442px; left: 379px; --angle: -3.5deg;
+        box-shadow: 0 4px 7px #09274218, 0 15px 22px #0a3d6c30, 0 44px 62px -22px #032c5499 }
+      .stamp { font-size: 20px }
+      .pointer { left: 733px; bottom: 93px; width: 117px }
+    </style>
+  </head>
+  <body class="sky">
+    <div class="brand"><img src="../docs/assets/mark.png" alt="">Still</div>
+    <div class="snap studio">
+      <img class="shot" src="../docs/assets/studio.webp" alt="Studio">
+      <span class="stamp"><img src="../docs/assets/icons/unread.svg" alt="">9:42 AM</span>
+    </div>
+    <div class="snap swim">
+      <img class="shot" src="../docs/assets/swim.webp" alt="Swimmer in the ocean">
+      <span class="stamp"><img src="../docs/assets/icons/unread.svg" alt="">9:43 AM</span>
+    </div>
+    <div class="snap poppies">
+      <img class="shot" src="../docs/assets/poppies.webp" alt="California poppies">
+      <span class="stamp"><img src="../docs/assets/icons/unread.svg" alt="">9:41 AM</span>
+    </div>
+    <img class="pointer" src="../docs/assets/icons/pointer.svg" alt="">
+  </body>
+</html>
