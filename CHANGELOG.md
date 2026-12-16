@@ -2,21 +2,23 @@
 
 ## Unreleased
 
-### 1.4.0 Preview 1 (build 42)
+## [1.4.0 Preview 1](https://github.com/Niklex21/still/releases/tag/v1.4.0-preview.1)
 
-#### Find a screenshot from anywhere
+Released December 16, 2026 (build 42).
+
+### Find a screenshot from anywhere
 
 - Press **⌥⇧Space** to search by text, app or subject. Preview results with the arrow keys, press Return to copy an image, **⇧⌘C** for text or **⌘E** to edit. View matching words alongside on-device AI descriptions.
 - Still indexes text and meaning in the background. Exact hits appear first. Related results follow as the index fills, and Still reuses it after a restart. Private captures skip search.
 - Hover over a pin to pinch and move it with two fingers. Change direction at any screen edge or size limit without getting stuck. Drag one pin without moving the others. **⌘⌫** now closes the pin and keeps the screenshot in History. **⌥⌘⌫** moves it to Trash.
 
-#### Markup
+### Markup
 
 - Draw curved arrows and filled rectangles with adjustable corners. Slide two fingers on the trackpad for a straight arrow.
 - Highlight text across lines, dim everything around a detail with Focus, or soften an area with Blur. Use solid redaction for sensitive information. **Find Private Text** also flags partial or unformatted numbers beside an SSN label.
 - Preview background, corners, padding and shadow directly on the canvas. New window captures have subtly rounded corners.
 
-#### Getting started and the Library
+### Getting started and the Library
 
 - A new drag-to-install window and a shorter Quick Start introduce the shelf, markup and search. Choose shortcuts, check screen access and try three animated examples. Setup resumes after a permission restart.
 - Use **⌥⇧5** for private captures. Change shortcuts in **Settings → Shortcuts**. Existing shortcuts and login preferences are preserved.

@@ -21,7 +21,7 @@
     <meta name="twitter:image" content="https://still.nikanov.me/assets/still-share-v2.jpg" />
     <meta name="twitter:image:alt" content="Still’s floating shelf with screenshots of a design, red poppies, and a swimmer." />
     <link rel="image_src" href="https://still.nikanov.me/assets/still-share-v2.jpg" />
-    <link rel="apple-touch-icon" sizes="384x384" href="https://still.nikanov.me/assets/icon.png" />
+    <link rel="apple-touch-icon" sizes="256x256" href="https://still.nikanov.me/assets/icon.png?v=42" />
     <meta
       name="description"
       content="Still is a free, open-source screenshot app for Mac with a floating shelf, editable markup, scrolling capture and on-device search for text and images."
@@ -32,7 +32,7 @@
       type="application/xml"
       href="https://still.nikanov.me/sitemap.xml"
     />
-    <link rel="icon" href="assets/icon.png" />
+    <link rel="icon" href="assets/icon.png?v=42" />
     <link rel="preload" href="assets/sky.webp" as="image">
     <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="site.css?v=sky9">
@@ -56,8 +56,8 @@
         "description": "Still is a free, open-source screenshot app for Mac with a floating shelf, editable markup, scrolling capture and on-device search for text and images.",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "macOS 14 or later",
-        "softwareVersion": "1.3.0 Preview 1",
-        "downloadUrl": "https://github.com/Niklex21/still/releases/download/v1.3.0-preview.1/Still-1.3.0-preview.1-universal.dmg",
+        "softwareVersion": "1.4.0 Preview 1",
+        "downloadUrl": "https://github.com/Niklex21/still/releases/download/v1.4.0-preview.1/Still-1.4.0-preview.1-universal.dmg",
         "screenshot": "https://still.nikanov.me/assets/screenshots/editor.png",
         "image": "https://still.nikanov.me/assets/still-share-v2.jpg",
         "license": "https://github.com/Niklex21/still/blob/main/LICENSE",
@@ -92,7 +92,7 @@
           <h1 id="headline">Screenshots that<br> <span class="tagline"><button type="button" class="sticker" aria-describedby="sticker-hint" disabled><span class="sticker-face">stick</span></button> around.</span></h1>
           <span class="sr" id="sticker-hint">Press to replay the sticker animation.</span>
           <p>A free, open-source screenshot app for Mac.</p>
-          <a class="download" href="https://github.com/Niklex21/still/releases/download/v1.3.0-preview.1/Still-1.3.0-preview.1-universal.dmg" aria-describedby="release-info"><img src="assets/icons/apple.svg" width="25" height="25" alt="">Download for Mac</a>
+          <a class="download" href="https://github.com/Niklex21/still/releases/download/v1.4.0-preview.1/Still-1.4.0-preview.1-universal.dmg" aria-describedby="release-info"><img src="assets/icons/apple.svg" width="25" height="25" alt="">Download for Mac</a>
           <span class="sr" id="release-info">Requires macOS 14 or later. This preview has not been notarized by Apple.</span>
         </div>
 
@@ -124,11 +124,11 @@
       <section id="markup" class="story markup" aria-labelledby="markup-title">
         <div class="copy">
           <h2 id="markup-title">Right here.</h2>
-          <p>Mark up a screenshot in seconds with arrows, circles and notes.</p>
+          <p>Draw an arrow, highlight a line or circle a detail in seconds. Every mark stays editable.</p>
           <a class="text-link" href="guide/#markup" data-open="radio">Try markup <img alt="" src="assets/icons/arrow-up-right.svg"></a>
         </div>
-        <a class="editor-shot" href="assets/screenshots/editor.png?v=sky1" data-open="radio" aria-label="Try marking up the radio screenshot">
-          <img src="assets/editor.webp" width="1730" height="1496" loading="lazy" alt="Still’s Mac editor with a red circle around the orange button on a radio">
+        <a class="editor-shot" href="assets/screenshots/editor.png?v=42" data-open="radio" aria-label="Try marking up the radio screenshot">
+          <img src="assets/editor.webp?v=42" width="2020" height="1584" loading="lazy" alt="Still’s Mac editor with a red circle around the orange button on a radio">
         </a>
         <img class="sweep" width="1450" height="483" alt="" src="assets/sweep.webp">
       </section>
@@ -204,10 +204,10 @@
           <div class="tour">
             <figure>
               <div class="film">
-                <video controls playsinline preload="none" poster="assets/demo/reel-poster.jpg" width="1920" height="1080" aria-label="Still launch reel with music and on-screen text">
-                  <source src="assets/demo/still-launch.mp4?v=ai1" type="video/mp4">
-                  <track kind="captions" src="assets/demo/still-launch.vtt?v=ai1" srclang="en" label="English (sound cues)">
-                  <a href="assets/demo/still-launch.mp4?v=ai1">Download the reel</a>
+                <video controls playsinline preload="none" poster="assets/demo/reel-poster.jpg?v=42" width="1920" height="1080" aria-label="Still launch reel with music and on-screen text">
+                  <source src="assets/demo/still-launch.mp4?v=42" type="video/mp4">
+                  <track kind="captions" src="assets/demo/still-launch.vtt?v=42" srclang="en" label="English (sound cues)">
+                  <a href="assets/demo/still-launch.mp4?v=42">Download the reel</a>
                 </video>
                 <button class="play" type="button" aria-label="Play Still’s 22-second launch reel with music" hidden>
                   <span><img src="assets/icons/player-play.svg" alt="" width="16" height="16">0:22<img src="assets/icons/volume-2.svg" alt="" width="16" height="16"></span>
@@ -225,7 +225,11 @@
             </details>
             <details open>
               <summary>Keep several within reach<img src="assets/icons/plus.svg" width="22" height="22" alt=""></summary>
-              <p>Take three screenshots in a row. Each waits on the floating shelf until you use or dismiss it. Older previews stack together. Drag one into a message, or pin it above another window for reference. <a href="guide/#shelf">Explore the shelf</a>.</p>
+              <p>Take three screenshots in a row. Each waits on the floating shelf until you use or dismiss it. Older previews stack together. Drag one into a message or pin it above another window. Pinch to resize it. <a href="guide/#shelf">Explore the shelf</a>.</p>
+            </details>
+            <details>
+              <summary>Find a shot from any app<img src="assets/icons/plus.svg" width="22" height="22" alt=""></summary>
+              <p>Press <kbd>⌥⇧Space</kbd> and type a word you remember. Still searches your screenshots on your Mac. Preview the match, press Return to copy it and carry on. <a href="guide/#history">See search in action</a>.</p>
             </details>
             <details>
               <summary>Capture a scrolling page<img src="assets/icons/plus.svg" width="22" height="22" alt=""></summary>
@@ -275,7 +279,7 @@
             </details>
             <details>
               <summary>Why might macOS warn me?<img src="assets/icons/plus.svg" width="22" height="22" alt=""></summary>
-              <p>The current preview hasn’t been notarized by Apple. Review the <a href="https://github.com/Niklex21/still/releases/tag/v1.3.0-preview.1">release and checksum</a> first. Only open a download you trust. The <a href="guide/#install">installation guide</a> covers the warning and the source build.</p>
+              <p>The current preview hasn’t been notarized by Apple. Review the <a href="https://github.com/Niklex21/still/releases/tag/v1.4.0-preview.1">release and checksum</a> first. Only open a download you trust. The <a href="guide/#install">installation guide</a> covers the warning and the source build.</p>
             </details>
         </div>
       </section>
@@ -283,7 +287,7 @@
         <img alt="" src="assets/mark.png" width="126" height="126">
         <h2 id="outro-title">Get Still for Mac.</h2>
         <p>Free and open source. Forever.</p>
-        <a class="download" href="https://github.com/Niklex21/still/releases/download/v1.3.0-preview.1/Still-1.3.0-preview.1-universal.dmg" aria-describedby="release-info"><img src="assets/icons/apple.svg" width="25" height="25" alt="">Download for Mac</a>
+        <a class="download" href="https://github.com/Niklex21/still/releases/download/v1.4.0-preview.1/Still-1.4.0-preview.1-universal.dmg" aria-describedby="release-info"><img src="assets/icons/apple.svg" width="25" height="25" alt="">Download for Mac</a>
         <p class="install-meta"><a href="guide/#install">Install guide</a><span>·</span><a href="https://github.com/Niklex21/still#build-and-install">Build from source</a></p>
       </section>
     </main>
@@ -306,10 +310,10 @@
         <button type="submit" aria-label="Close reel" autofocus><img src="assets/icons/x.svg" width="22" height="22" alt=""></button>
       </form>
       <video controls playsinline preload="none" aria-label="Still for Mac, 22 seconds with music and on-screen text">
-        <source media="(max-aspect-ratio: 4/5)" src="assets/demo/still-launch-vertical.mp4?v=ai1" type="video/mp4">
-        <source src="assets/demo/still-launch.mp4?v=ai1" type="video/mp4">
-        <track kind="captions" src="assets/demo/still-launch.vtt?v=ai1" srclang="en" label="English (sound cues)">
-        <a href="assets/demo/still-launch.mp4?v=ai1">Download the reel</a>
+        <source media="(max-aspect-ratio: 4/5)" src="assets/demo/still-launch-vertical.mp4?v=42" type="video/mp4">
+        <source src="assets/demo/still-launch.mp4?v=42" type="video/mp4">
+        <track kind="captions" src="assets/demo/still-launch.vtt?v=42" srclang="en" label="English (sound cues)">
+        <a href="assets/demo/still-launch.mp4?v=42">Download the reel</a>
       </video>
     </dialog>
     <dialog id="lab" aria-labelledby="demo-title">

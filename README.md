@@ -2,19 +2,19 @@
 
 **Screenshots that stick around.** Still is a free, open-source screenshot app for Mac. Take a few screenshots in a row, drag one into a message, mark up another and leave the rest on the shelf. You can find them again from Still or [Raycast](#raycast).
 
-[**Download for Mac**](https://github.com/Niklex21/still/releases/download/v1.3.0-preview.1/Still-1.3.0-preview.1-universal.dmg) · [Watch the 22-second demo](https://still.nikanov.me/#features) · [Try Still in your browser](https://still.nikanov.me/) · [Raycast extension](#raycast) · [Build from source](#build-and-install)
+[**Download for Mac**](https://github.com/Niklex21/still/releases/download/v1.4.0-preview.1/Still-1.4.0-preview.1-universal.dmg) · [Watch the 22-second demo](https://still.nikanov.me/#features) · [Try Still in your browser](https://still.nikanov.me/) · [Raycast extension](#raycast) · [Build from source](#build-and-install)
 
 [![Still’s floating shelf with three separate screenshots of poppies, a design layout and a swimmer. Each preview shows its capture time.](docs/assets/screenshots/shelf-detail.jpg)](docs/assets/screenshots/shelf.png)
 
 ## Download
 
-[Still 1.3 Preview 1](https://github.com/Niklex21/still/releases/tag/v1.3.0-preview.1) runs on Apple silicon and Intel Macs with **macOS 14 or later**. The [universal DMG](https://github.com/Niklex21/still/releases/download/v1.3.0-preview.1/Still-1.3.0-preview.1-universal.dmg) contains the whole app. No account, subscription or developer tools required.
+[Still 1.4 Preview 1](https://github.com/Niklex21/still/releases/tag/v1.4.0-preview.1) runs on Apple silicon and Intel Macs with **macOS 14 or later**. The [universal DMG](https://github.com/Niklex21/still/releases/download/v1.4.0-preview.1/Still-1.4.0-preview.1-universal.dmg) contains the whole app. No account, subscription or developer tools required.
 
 1. Open the DMG, drag **Still** to **Applications** and open it there.
-2. This preview is ad hoc signed and **hasn’t been notarized by Apple**. If macOS blocks it, check the [release and checksum](https://github.com/Niklex21/still/releases/tag/v1.3.0-preview.1). Only if you trust the download, choose **Open Anyway** in **System Settings → Privacy & Security**. [Apple’s guide](https://support.apple.com/en-us/102445)
-3. Choose **Use Defaults** or **Customize** in [Quick Start](#first-launch). Grant **Screen & System Audio Recording** access to Still and reopen it if prompted.
+2. This preview is ad hoc signed and **hasn’t been notarized by Apple**. If macOS blocks it, check the [release and checksum](https://github.com/Niklex21/still/releases/tag/v1.4.0-preview.1). Only if you trust the download, choose **Open Anyway** in **System Settings → Privacy & Security**. [Apple’s guide](https://support.apple.com/en-us/102445)
+3. Keep the default shortcuts or change them in [Quick Start](#first-launch). Grant **Screen & System Audio Recording** access to Still and reopen it if prompted.
 
-Already using Still 1.1 Preview 2 or later? Choose **Check for Updates…** from the Still menu. For earlier versions, use the DMG.
+Already using Still? Choose **Check for Updates…** in the Still menu. When a preview is available on GitHub ahead of the in-app update, you can install it from the DMG. Your Library stays on your Mac.
 
 [First five minutes](https://still.nikanov.me/guide/) · [Privacy](docs/privacy.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [![Checks](https://github.com/Niklex21/still/actions/workflows/checks.yml/badge.svg)](https://github.com/Niklex21/still/actions/workflows/checks.yml)
 
@@ -26,8 +26,8 @@ Press **⌥⇧1** to capture a region. The newest three screenshots wait on the 
 
 | [Mark it up](https://still.nikanov.me/#markup) | [Find it again](https://still.nikanov.me/#search) |
 | --- | --- |
-| [![Still’s editor with a red circle drawn around a radio button.](docs/assets/screenshots/editor-detail.jpg)](docs/assets/screenshots/editor.png) | [![Six screenshots in History, including poppies and a festival ticket.](docs/assets/screenshots/history-detail.jpg)](docs/assets/screenshots/library.png) |
-| Hover and press **⌘E**. Circle a detail, add an arrow, number the steps or cover private text. Reopen a saved edit to move a mark. | Press **⌘F** in Still. Search for a word on a ticket, filter by app or date, or find a photo by what’s in it. |
+| [![Still’s editor with a red circle drawn around a radio button.](docs/assets/screenshots/editor-detail.jpg)](docs/assets/screenshots/editor.png) | [![Still’s floating search finds poppies for “red wildflowers” and shows the local description.](docs/assets/screenshots/search-detail.jpg)](docs/assets/screenshots/floating-search.png) |
+| Hover and press **⌘E**. Circle a detail, add an arrow, number the steps or cover private text. Reopen a saved edit to move a mark. | Press **⌥⇧Space** from any app. Look up a word on a ticket or describe a photo you remember. Press Return to copy the match. |
 
 Try **“red wildflowers”** in the [sample library](https://still.nikanov.me/#search). The poppy photo has no text. On [supported Macs](#requirements), Still can describe the image locally and Smart Search can match related phrases. You can inspect the description. Text recognition works without Apple Intelligence.
 
@@ -83,7 +83,7 @@ The app checks model availability at runtime. Capture, annotation, history, OCR,
 To build the published preview from source, clone its release tag and build locally.
 
 ```sh
-git clone --branch v1.3.0-preview.1 https://github.com/Niklex21/still.git
+git clone --branch v1.4.0-preview.1 https://github.com/Niklex21/still.git
 cd still
 ./scripts/build.sh
 ```
@@ -112,23 +112,21 @@ Keep the same identity across rebuilds where possible. A changed signature can c
 
 ### First launch
 
-The public preview (build 37) uses the setup shown below. **Source builds from build 38** open with a short introduction, then let you keep or change shortcuts. Launch at login starts on for new installs. Open System Settings on the screen access step and turn on Still. If it’s missing, drag the Still icon into the list or use **+** to select the app in Applications. Setup checks for changes and returns to this step after a required restart. The last screen has animated examples and optional usage counts.
+Quick Start is skippable. Reopen it any time from **Help → Quick Start**.
 
-When you first open Still, **Quick Start** walks you through setup. Choose **Skip setup** or press Escape at any point. Reopen it from **Help → Quick Start**. If you leave the floating shelf off, your first practice capture opens in the Library.
+1. Choose **Get Started**. Keep the shortcuts with **Use Defaults**, or click a shortcut to record your own. Still checks for conflicts. Launch at login starts on for new installs.
+2. Allow Still in **System Settings → Privacy & Security → Screen & System Audio Recording**. If Still is missing, drag its icon into the list or use **+** to select it in Applications. If macOS asks to reopen Still, setup resumes here.
+3. Watch the examples and choose **Take a Screenshot**. Try taking two, then drag just one into a message. The other stays on the shelf. Optional usage counts start off.
 
-1. Choose **Use Defaults** to go straight to screen access, or **Customize** to choose shortcuts, shelf controls and login preferences. Still points out unavailable shortcuts. You can always make changes later in **Settings** (⌘,).
-2. Choose **Allow Screen Access**. If macOS asks you to reopen Still, setup resumes at the permission step. You can review this later in **System Settings → Privacy & Security → Screen & System Audio Recording**.
-3. Choose **Take a Screenshot** and drag to select an area. Double-click the preview to edit it, or drag it into another app. Usage sharing is optional and starts off.
-
-**Prefer Apple’s screenshot keys?** Choose **Use macOS screenshot shortcuts in Still…** in Quick Start or **Settings → Shortcuts**. In macOS, go to **System Settings → Keyboard → Keyboard Shortcuts → Screenshots** and uncheck only **⇧⌘4** and **⇧⌘3**. Return to Still and choose **Switch to Still** (**Use Both** in build 37). Still checks for conflicts first. **⇧⌘5** still opens Apple’s screenshot toolbar. To switch back, choose **Manage macOS screenshot shortcuts… → Restore Previous Keys** and re-enable the two shortcuts in macOS.
+**Prefer Apple’s screenshot keys?** Choose **Use macOS screenshot shortcuts in Still…** in Quick Start or **Settings → Shortcuts**. In macOS, go to **System Settings → Keyboard → Keyboard Shortcuts → Screenshots** and uncheck only **⇧⌘4** and **⇧⌘3**. Return to Still and choose **Switch to Still**. Still checks for conflicts first. **⇧⌘5** still opens Apple’s screenshot toolbar. To switch back, choose **Manage macOS screenshot shortcuts… → Restore Previous Keys** and re-enable the two shortcuts in macOS.
 
 | Quick Start | Customize the four corners |
 | --- | --- |
-| [![Quick Start with Use Defaults and Customize.](docs/assets/screenshots/quick-start.png)](docs/assets/screenshots/quick-start.png) | [![Holding Option shows a second set of four configurable actions.](docs/assets/screenshots/controls-option.png)](docs/assets/screenshots/controls-option.png) |
+| [![Quick Start introduces the shelf, markup and search.](docs/assets/screenshots/quick-start.png)](docs/assets/screenshots/quick-start.png) | [![Holding Option shows a second set of four configurable actions.](docs/assets/screenshots/controls-option.png)](docs/assets/screenshots/controls-option.png) |
 
 **Help → Report a Bug…** opens an editable GitHub issue with the app and macOS versions. **Check for Updates…** looks for signed Still releases and offers to install an available update.
 
-For **Settings**, click Still’s viewfinder icon in the Mac menu bar. You can also open Still and choose **Still → Settings…** (**⌘,**) or click the gear next to Library search. In build 38, **Settings** is at the bottom of the Library sidebar.
+Open **Settings** at the bottom of the Library sidebar, from Still’s menu bar icon or with **⌘,** in Still.
 
 **Launch at login** starts Still quietly when you sign in. Turn it off in Settings if you prefer to open Still yourself. It keeps running when you close its windows. **⌘Q** closes Still’s windows. Choose **Quit Still** from its menu to stop the app and its shortcuts.
 
@@ -152,10 +150,10 @@ The sample in **Settings → Controls** shows what you’ll see on hover. Toggle
 - Copying, exporting, editing, or pinning also consumes its queue entry. Older images do not move into newly empty preview slots.
 - Closing the shelf dismisses the **entire pending queue**, including its older stack. Those images remain in History and do not return with the next capture.
 - Viewing an image clears its unread count without necessarily consuming it. The counter reflects queued images still waiting for attention.
-- In build 40 the expanded stack collapses when you move away. Its queued screenshots stay until you act on them or dismiss them. A shelf opened explicitly stays open until you dismiss it. The clock in the hover bar opens History; hovering the older stack expands only the pending queue.
+- The expanded stack collapses when you move away. Its queued screenshots stay until you act on them or dismiss them. A shelf opened explicitly stays open until you dismiss it. The clock in the hover bar opens History; hovering the older stack expands only the pending queue.
 - In History, **Move to Trash** deletes the capture's stored image files, rather than just removing its preview.
 
-The queue starts at the bottom left. **Pin to Screen** creates a separate floating image at the bottom right; additional pins overlap in a diagonal stack. Both remember moved positions. Drag a pin to move it, Option-drag to export it, and resize from a corner. Pins survive app restarts. In build 40, hover over a pin and pinch to resize it. Move both fingers together to reposition it, including during a pinch.
+The shelf starts at the bottom left. **Pin to Screen** keeps a screenshot above other windows. Pins start at the bottom right and remember where you put them. Drag a pin or move two fingers on the trackpad while hovering over it. Pinch to resize, even as you move it. Option-drag exports the image. Normal pins survive restarts. Press **⌘⌫** over a pin to close it and keep the image in History. Closing a private pin discards it.
 
 ### Live scrolling capture
 
@@ -186,8 +184,8 @@ All of these can be changed or disabled in **Settings → Shortcuts**. Defaults 
 | Toggle shelf | ⌥⇧0 |
 | Collapse or restore the shelf | ⌥⇧− |
 | Search the open Library | ⌘F in Still |
-| Floating screenshot search (build 39) | ⌥⇧Space |
-| Private area (build 38) | ⌥⇧5 |
+| Floating screenshot search | ⌥⇧Space |
+| Private area | ⌥⇧5 |
 | Import / paste an image | ⌘O / ⌘V in Still |
 
 These shortcuts apply while you hover over a screenshot.
@@ -206,11 +204,11 @@ In History, the remove action asks to move the capture to Trash. Hover shortcuts
 
 ### Editable markup and text
 
-In the updated editor, press **V** to select, **A** for an arrow, **R** for a rectangle, **O** for an ellipse, **P** for the pen, **T** for text or **N** for a numbered pin. **H** highlights, **B** covers details, **C** crops and **X** selects text. Hover a tool to see its key.
+In the editor, press **V** to select, **A** for an arrow, **R** for a rectangle, **O** for an ellipse, **P** for the pen, **T** for text or **N** for a numbered pin. **H** highlights, **B** covers details, **C** crops and **X** selects text. Hover a tool to see its key.
 
 Double-click a screenshot or choose **Annotate**. Choose **Select** to move or resize existing marks; double-click text or a numbered pin to edit its label. Delete removes the selected mark. Hold Shift while drawing or resizing a figure for a square or perfect circle.
 
-In build 40, slide two fingers over the trackpad without clicking to draw a straight arrow from the pointer. Lift to finish. Hold Space and drag to pan.
+Slide two fingers over the trackpad without clicking to draw a straight arrow from the pointer. Lift to finish. Hold Space and drag to pan.
 
 - Press **W** and draw a curve for a freehand arrow. Press **D** for a colored rectangle. The corner control remembers your last setting for both filled and outlined rectangles.
 - Press **H** to highlight, **F** to focus, or **U** to blur. Click a detected word or drag across several lines. Option-drag selects a rectangle anywhere. Blur can leave information readable. Use **B** for a solid blackout.
@@ -221,7 +219,7 @@ Use **⌘S** to save and **⌘Z / ⇧⌘Z** to undo or redo. A crop changes the 
 
 Choose **Select Text** to recognize the rendered image. Click a word or drag over words to collect text. The sidebar allows ordinary text selection, including copying only part of a line.
 
-In build 40, the magnifying glass beside the background button suggests redactions for common email addresses, SSNs, long card-number patterns, and secret/token patterns. Review individual suggestions or apply all. These are heuristics and can miss sensitive content. Accepted redactions produce opaque masks in rendered exports. **Originals and editable bases remain in the local library**. Redaction does not erase those source files.
+**Find Private Text** looks for email addresses, Social Security numbers, card numbers and some access tokens. Review individual suggestions or apply all. These are heuristics and can miss sensitive content. Accepted redactions produce opaque masks in rendered exports. **Originals and editable bases remain in the local library**. Redaction does not erase those source files.
 
 ### Scrolling capture and window backgrounds
 
@@ -233,11 +231,13 @@ Window captures are centered on your wallpaper by default. **Settings → Backgr
 
 ### History and local search
 
-In build 40, press **⌥⇧Space** from any app to open Still’s floating search panel. Search by app, text or subject. Exact matches appear first. Use ↑ and ↓ to preview a result, Return to copy the image, **⇧⌘C** to copy recognized text, **⌘E** to edit or Escape to close. The preview highlights matching words and shows the on-device AI description when available. Use its copy button for the description alone. You can also drag the preview into another app. Search works independently of the Library filters and excludes private captures.
+Press **⌥⇧Space** from any app to open Still’s floating search panel. Search by app, text or subject. Exact matches appear first. Use ↑ and ↓ to preview a result, Return to copy the image, **⇧⌘C** to copy recognized text, **⌘E** to edit or Escape to close. The preview highlights matching words and shows the on-device AI description when available. Use its copy button for the description alone. You can also drag the preview into another app. Search works independently of the Library filters and excludes private captures.
 
 Press **⌘F** in Still to search the Library. The Library groups source, date, capture type, tag and text filters under **Filters**. Use **Reset Filters** to clear them while keeping your search.
 
-**Smart Search** combines exact matches with local sentence-vector similarity over image descriptions, OCR chunks, and metadata. Turn it off for literal matching. The current semantic model is English; literal matching is still useful for other languages.
+[![Still’s search panel shows the matched word on a festival pass and the text recognized on the ticket.](docs/assets/screenshots/festival-detail.jpg)](docs/assets/screenshots/festival.png)
+
+Still indexes screenshots on your Mac as you capture them. Text matches appear first. Related results fill in as indexing finishes, and Still reuses its local index after a restart. **Smart Search** combines exact matches with local sentence-vector similarity over image descriptions, OCR chunks, and metadata. Turn it off for literal matching. The current semantic model is English; literal matching is still useful for other languages.
 
 **Show Description** displays the stored image summary and visual tags. Add personal tags, notes, or a source URL there. New captures record the frontmost application's identity and available window title; Still does not infer a website URL from pixels.
 
@@ -245,7 +245,7 @@ On supported Macs, image analysis runs one capture at a time in the background. 
 
 ### Walkthroughs and comparison
 
-In the Library, pick up to 50 saved screenshots and click **New Walkthrough…**. Use **Select** in build 37. In build 38, click the checkmark that appears on hover, ⌘-click individual shots, ⇧-click a range or start dragging in a gap between shots. You can also start in **Walkthroughs**. Reorder steps with the arrow buttons and add titles or captions. Choose **Walkthrough**, **Vertical**, or **Side by Side**. Two selected images also offer **Compare**, with an interactive reveal slider.
+In the Library, pick up to 50 saved screenshots and click **New Walkthrough…**. Click the checkmark that appears on hover, ⌘-click individual shots, ⇧-click a range or start dragging in a gap between shots. You can also start in **Walkthroughs**. Reorder steps with the arrow buttons and add titles or captions. Choose **Walkthrough**, **Vertical**, or **Side by Side**. Two selected images also offer **Compare**, with an interactive reveal slider.
 
 Save the editable project and reopen it from **Walkthroughs** in the sidebar. PNG combines the images, PDF puts one step on each page and Markdown creates a folder with the document and rendered images. Choose **Side by Side** to export a comparison as one image.
 
