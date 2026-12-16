@@ -103,6 +103,7 @@ final class WalkthroughModel: ObservableObject {
             guard !items.contains(where: \.isPrivate) else { status = "Private screenshots cannot be saved in a walkthrough"; return false }
             let folder = store.disk.root.appendingPathComponent("Walkthroughs", isDirectory: true); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try JSONEncoder().encode(project).write(to: folder.appendingPathComponent("\(project.id).json"), options: .atomic)
+            NotificationCenter.default.post(name: .stillWalkthroughSaved, object: store)
             status = "Walkthrough saved"; dirty = false; store.objectWillChange.send(); return true
         } catch { status = error.localizedDescription; return false }
     }

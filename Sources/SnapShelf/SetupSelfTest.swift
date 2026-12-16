@@ -10,6 +10,27 @@ enum SetupSelfTest {
             guard value() else { throw SelfTest.Failure(description: name) }
             checks += 1; print("PASS \(name)")
         }
+        typealias Shelf = SampleShelfLayout
+        let middle = Shelf.resting[1].center
+        func sweep(_ offsets: [CGFloat]) -> [Int?] {
+            var current: Int?
+            return offsets.map { x in
+                current = Shelf.target(at: CGPoint(x: middle.x + x, y: middle.y), current: current)
+                return current
+            }
+        }
+        try expect(sweep([122, 73, 71, 0, -71, -73, -122]) == [2, 2, 1, 1, 1, 0, 0],
+                   "Quick Start tracks right to middle to left across the overlaps without exiting")
+        try expect(sweep([-122, -71, 122, 0, 122, 0]) == [0, 1, 2, 1, 2, 1],
+                   "Quick Start reverses direction and jumps between cards without stale hover")
+        try expect(sweep([216, 122, 216, 229, 216]) == [nil, 2, 2, nil, nil] &&
+                   Shelf.target(at: .zero, current: 1) == nil,
+                   "Only a lifted card responds on its extended edge and empty sky clears hover")
+        let bounds = CGRect(origin: .zero, size: Shelf.size)
+        try expect((Shelf.resting + Shelf.lifted).allSatisfy { bounds.contains($0.outline.boundingBoxOfPath) } &&
+                   [0, 2].allSatisfy { !Shelf.lifted[$0].outline.boundingBoxOfPath.intersects(Shelf.resting[1].outline.boundingBoxOfPath) },
+                   "Quick Start cards lift inside the banner and clear the center card")
+
         let suite = "Still-Setup-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -34,12 +55,11 @@ enum SetupSelfTest {
         try expect(loginWrites == 1 && flow.loginStatus == .requiresApproval, "Login registration distinguishes pending approval")
         status = .enabled; flow.refresh()
         try expect(flow.loginStatus == .enabled, "Login approval refreshes when Still is active again")
-        try expect(SetupSession.firstStep(customize: false, conflicts: true) == .shortcuts &&
-                   SetupSession.firstStep(customize: true, conflicts: false) == .shortcuts, "Conflicts or choosing Customize opens the shortcut review")
-        flow.go(to: SetupSession.firstStep(customize: false, conflicts: false))
-        try expect(flow.page == .access && flow.backPage == .welcome && requests == 0, "Defaults skip configuration without prompting or losing Back")
-        flow.go(to: flow.backPage)
         flow.go(to: .shortcuts)
+        try expect(flow.backPage == .welcome && requests == 0, "Every new install sees shortcuts before permissions")
+        flow.go(to: .access)
+        try expect(flow.backPage == .shortcuts && requests == 0, "Opening the permissions step never prompts")
+        flow.go(to: flow.backPage)
         flow.autoShelf = false
         flow.changeLogin(false)
         flow = launch()
@@ -54,16 +74,27 @@ enum SetupSelfTest {
         try expect(flow.page == .access && flow.backPage == .shortcuts && flow.requested && !flow.allowed, "A permission relaunch resumes the access step")
         flow.askForAccess()
         try expect(requests == 1 && settings == 1, "Retry opens privacy settings and avoids a request loop")
-        granted = true; flow.refresh()
+        granted = true; flow.refreshAccess()
         try expect(flow.allowed && !flow.requested, "Grant enables the practice capture")
         flow.askForAccess()
         try expect(requests == 1 && settings == 1, "Granted access never prompts again")
+        flow.go(to: .tour)
+        try expect(flow.backPage == .access && launch().page == .tour, "Tour is separate from permissions and resumes")
         flow.dismiss(); flow = launch()
         try expect(!flow.shouldPresent, "Completed setup stays closed on relaunch")
         flow.start(); flow.go(to: .shortcuts)
         try expect(!launch().shouldPresent, "Replaying Quick Start from Help does not reset first run")
         granted = false; flow.refresh()
         try expect(!flow.allowed, "Revoked access is reflected when the app becomes active")
+        flow.go(to: .access)
+        flow.openAccessSettings()
+        granted = true
+        let reopened = launch()
+        try expect(reopened.returningFromPrivacy && settings == 2, "Quit and Reopen from a replay remembers screen access")
+        reopened.start()
+        try expect(reopened.page == .access && reopened.allowed && !reopened.returningFromPrivacy, "Reopen consumes the return request once")
+        reopened.dismiss()
+        try expect(!launch().returningFromPrivacy, "Dismissing setup cancels the return request")
         for page in SetupSession.Page.allCases {
             defaults.removePersistentDomain(forName: suite)
             let next = SetupSession(defaults: defaults, services: services)
@@ -72,6 +103,7 @@ enum SetupSelfTest {
         }
         let manager = GlobalShortcutManager(defaults: defaults)
         manager.systemShortcuts = { [] }
+        try expect(manager.bindings[.library]?.displayName == "⌥⇧Space", "Floating search has a dedicated Space shortcut")
         let button = ShortcutRecorder.RecorderButton()
         button.manager = manager; button.shortcutAction = .uploadHovered; button.includingOption = true
         func record(_ code: Int, _ flags: NSEvent.ModifierFlags = []) {
@@ -97,6 +129,14 @@ enum SetupSelfTest {
         record(kVK_Delete)
         try expect(manager.bindings[.uploadHovered]?.displayName == "⌥⌫", "Option editor accepts Delete as the second key")
         _ = manager.assign(savedUpload, to: .uploadHovered)
+        let search = manager.bindings[.library]!
+        let priorCapture = manager.bindings[.region]
+        manager.systemShortcuts = { [search] }
+        try expect(!manager.assign(search, to: .library) && manager.bindings[.region] == priorCapture,
+                   "A system conflict during search setup leaves capture shortcuts intact")
+        manager.systemShortcuts = { [] }
+        try expect(manager.assign(search, to: .library) && GlobalShortcutManager(defaults: defaults).bindings[.library] == search,
+                   "Search is independently configurable and survives relaunch")
         let original = manager.bindings
         let custom = SnapShelfCore.KeyboardShortcut(keyCode: UInt32(kVK_ANSI_S),modifiers: UInt32(cmdKey | shiftKey))
         try expect(manager.assign(custom, to: .region), "Custom area shortcut can be recorded during setup")
@@ -119,6 +159,20 @@ enum SetupSelfTest {
         _ = reloaded.assign(nil, to: .window)
         try expect(reloaded.switchCaptureKeys(restore: true) == nil && reloaded.bindings[.region] == custom &&
                    reloaded.bindings[.screen] == before[.screen] && reloaded.bindings[.window] == nil, "Undo restores the previous pair without resetting unrelated changes")
+        let ordered = (0..<4).map { _ in UUID() }
+        var selection = LibrarySelection()
+        selection.click(ordered[2], ordered: ordered, flags: [])
+        selection.click(ordered[0], ordered: ordered, flags: [.shift])
+        try expect(selection.ids == Set(ordered[0...2]), "Shift-click extends backwards in displayed order")
+        selection.click(ordered[1], ordered: ordered, flags: [.command])
+        try expect(selection.ids == Set([ordered[0],ordered[2]]), "Command-click toggles one selected shot")
+        let frames = [ordered[0]: CGRect(x: 0,y: 0,width: 80,height: 80), ordered[1]: CGRect(x: 100,y: 10,width: 80,height: 80)]
+        try expect(LibrarySelection.boxed(CGRect(x: 75,y: 30,width: 34,height: 8), frames: frames).count == 2 &&
+                   LibrarySelection.boxed(CGRect(x: 82,y: 30,width: 14,height: 8), frames: frames).isEmpty,
+                   "A selection box includes intersected cards and skips the gap")
+        let provider = ScreenAccessStep.appProvider(url: URL(fileURLWithPath: "/Applications/Still.app"))
+        try expect(provider.hasItemConformingToTypeIdentifier("public.file-url"),
+                   "Permissions drag offers a real app file URL")
         var one = Capture(title: "Older match", width: 2, height: 2)
         one.createdAt = Date().addingTimeInterval(-216000)
         let two = Capture(title: "Newer match", width: 2, height: 2)

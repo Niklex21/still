@@ -6,8 +6,8 @@ public enum Imaging {
     /// Frames a window capture on a subtle backdrop, without scaling its pixels.
     public static func frameWindow(_ image: CGImage, background: CGImage? = nil, style: FrameBackground = .gradient,
                                    color: CGColor = CGColor(red: 0.6, green: 0.7, blue: 0.85, alpha: 1),
-                                   padding: Double = 0.08, shadow: Bool = true, dimming: Double = 0, minimumMargin: Int = 48) throws -> CGImage {
-        let margin = max(min(48, max(1, minimumMargin)), Int(Double(max(image.width, image.height)) * min(0.20, max(0.03, padding))))
+                                   padding: Double = 0.08, shadow: Bool = true, dimming: Double = 0, rounding: Double = 0.02, minimumMargin: Int = 48) throws -> CGImage {
+        let margin = padding <= 0 ? 0 : max(min(48, max(1, minimumMargin)), Int(Double(max(image.width, image.height)) * min(0.20, max(0.03, padding))))
         let width = image.width + margin * 2, height = image.height + margin * 2
         guard width <= 30_000, height <= 30_000, width * height <= 150_000_000,
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw ImageError.tooLarge }
@@ -27,7 +27,18 @@ public enum Imaging {
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         }
         if shadow { context.setShadow(offset: CGSize(width: 0, height: -CGFloat(margin) * 0.13), blur: CGFloat(margin) * 0.38, color: CGColor(gray: 0, alpha: 0.30)) }
-        context.draw(image, in: CGRect(x: margin, y: margin, width: image.width, height: image.height))
+        let rect = CGRect(x: margin, y: margin, width: image.width, height: image.height)
+        let radius = min(0.16, max(0, rounding)) * min(rect.width, rect.height)
+        if radius > 0 {
+            // Apply the shadow to the clipped layer, not inside the clip.
+            if shadow { context.beginTransparencyLayer(auxiliaryInfo: nil) }
+            context.saveGState()
+            context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            context.clip()
+            context.draw(image, in: rect)
+            context.restoreGState()
+            if shadow { context.endTransparencyLayer() }
+        } else { context.draw(image, in: rect) }
         guard let result = context.makeImage() else { throw ImageError.invalid }
         return result
     }

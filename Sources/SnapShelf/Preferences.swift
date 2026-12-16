@@ -15,6 +15,10 @@ final class CapturePreferences: ObservableObject {
         AppDelegate.shared?.repositionShelf()
     }
     @Published var controls: HoverControls { didSet { save(controls, key: "hoverControls.v1") } }
+    var rectangleRounding: Double {
+        get { min(0.5, max(0, defaults.object(forKey: "editor.rounding") as? Double ?? 0.08)) }
+        set { defaults.set(min(0.5, max(0, newValue)), forKey: "editor.rounding") }
+    }
     @Published var window: WindowAppearance { didSet { save(window, key: "windowAppearance.v1") } }
     @Published var visualSearchEnabled: Bool { didSet { defaults.set(visualSearchEnabled, forKey: "visualSearchEnabled.v1") } }
     @Published var sharingPreset: SharingPreset { didSet { defaults.set(sharingPreset.rawValue, forKey: "sharingPreset.v1") } }
@@ -47,7 +51,7 @@ final class CapturePreferences: ObservableObject {
     func frameWindow(_ image: CGImage, screen: NSScreen?) throws -> CGImage {
         try Imaging.frameWindow(image, background: backgroundImage(for: screen), style: window.background,
                                 color: NSColor(hex: window.colorHex).cgColor, padding: window.padding,
-                                shadow: window.shadow, dimming: window.dimming)
+                                shadow: window.shadow, dimming: window.dimming, rounding: window.cornerFraction)
     }
     func chooseBackground(root: URL) {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.image]
@@ -295,7 +299,7 @@ private struct WindowPreview: View {
         if let sample = StillBrand.samples.dropFirst().first {
             VStack(spacing: 5) {
                 Image(nsImage: sample).resizable().scaledToFit().frame(width: width - margin * 2)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .clipShape(RoundedRectangle(cornerRadius: (width - margin * 2) * 0.625 * style.cornerFraction))
                     .shadow(color: .black.opacity(style.shadow ? 0.35 : 0), radius: margin * 0.35, y: margin * 0.14)
                     .padding(margin)
                     .background {
@@ -345,6 +349,7 @@ struct WindowAppearanceSettings: View {
                     if preferences.window.imagePath != nil { Label("Custom image saved", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
                 }
                 Slider(value: $preferences.window.padding, in: 0.03...0.20) { Text("Padding") }
+                Slider(value: $preferences.window.cornerFraction, in: 0...0.16, step: 0.005) { Text("Corners") }
                 Slider(value: $preferences.window.dimming, in: 0...0.5) { Text("Dim background") }
                     .disabled(preferences.window.background == .transparent)
                 Toggle("Window shadow", isOn: $preferences.window.shadow)

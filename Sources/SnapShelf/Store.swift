@@ -13,14 +13,15 @@ final class CaptureStore: ObservableObject {
     @Published private(set) var searchIDs: [UUID] = []
     @Published private(set) var searching = false
     private var resolvedQuery = ""
-    // Include the debounce interval so an empty grid doesn't flash "No matches"
-    // between typing the first character and receiving the first results.
     var waitingForSearch: Bool { searching || resolvedQuery != query }
     @Published private(set) var semanticAvailable = false
-    private let searchEngine = SemanticSearch()
-    private let searchQueue = DispatchQueue(label: "Still.SemanticSearch", qos: .userInitiated)
+    private let textIndex = TextSearchIndex()
+    private let searchEngine: SemanticSearch
+    private var indexTask: Task<Void, Never>?
+    private var indexSubscription: AnyCancellable?
+    @Published private(set) var indexingRelated = false
+    private var searchTask: Task<Void, Never>?
     private var searchSubscription: AnyCancellable?
-    private var searchGeneration = 0
     @Published var sidebarVisible = true
     @Published var error: String?
     @Published var indexing: Set<UUID> = []
@@ -73,19 +74,64 @@ final class CaptureStore: ObservableObject {
         let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         return searchIDs.compactMap { byID[$0] }
     }
+    private func updateIndex(_ documents: [SearchDocument], enabled: Bool) {
+        indexTask?.cancel()
+        indexTask = Task.detached(priority: .utility) { [textIndex, searchEngine] in
+            _ = await textIndex.ids(in: documents, query: "")
+            searchEngine.prepare(documents, enabled: enabled)
+        }
+    }
     func refreshSearch() {
-        searchGeneration += 1
-        let generation = searchGeneration, items = history, text = query, smart = semanticSearchEnabled
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { resolvedQuery = text; searchIDs = []; searching = false; return }
-        searching = true
-        searchQueue.async { [weak self] in
-            guard let self else { return }
-            let ids = self.searchEngine.rank(items, query: text, semantic: smart).map(\.id)
-            let available = self.searchEngine.available
-            DispatchQueue.main.async {
-                guard self.searchGeneration == generation else { return }
-                self.resolvedQuery = text
-                self.searchIDs = ids; self.semanticAvailable = available; self.searching = false
+        searchTask?.cancel()
+        let text = query
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            resolvedQuery = text
+            if indexingRelated { indexingRelated = false }
+            if !searchIDs.isEmpty { searchIDs = [] }
+            if searching { searching = false }
+            return
+        }
+        if !searching { searching = true }
+        searchTask = search(items: history, text: text) { [weak self] ids, state in
+            guard let self, self.query == text else { return }
+            self.resolvedQuery = text
+            if self.searchIDs != ids { self.searchIDs = ids }
+            self.indexingRelated = state?.indexing == true
+            if let state {
+                self.semanticAvailable = state.available
+                self.searching = false
+            }
+        }
+    }
+
+    // A nil state is the first literal result. A nonnil partial result
+    // stays live while any new or changed screenshot is being indexed.
+    func search(items: [Capture], text: String, receive: @escaping ([UUID], SemanticSearch.Matches?) -> Void) -> Task<Void, Never> {
+        let smart = semanticSearchEnabled
+        let updates = AsyncStream<([UUID], SemanticSearch.Matches?)>(bufferingPolicy: .bufferingNewest(2)) { stream in
+            let worker = Task.detached(priority: .userInitiated) { [textIndex, searchEngine] in
+                defer { stream.finish() }
+                let documents = items.compactMap(SearchDocument.init)
+                let exact = await textIndex.ids(in: documents, query: text)
+                guard !Task.isCancelled else { return }
+                guard smart, exact.count < documents.count else {
+                    stream.yield((exact, .init(ids: [], available: smart, indexing: false)))
+                    return
+                }
+                stream.yield((exact, nil))
+                let excluded = Set(exact)
+                // Coalesce rapid typing without delaying literal results.
+                do { try await Task.sleep(for: .milliseconds(24)) } catch { return }
+                await searchEngine.related(documents.filter { !excluded.contains($0.id) }, query: text) { result in
+                    stream.yield((exact + result.ids, result))
+                }
+            }
+            stream.onTermination = { _ in worker.cancel() }
+        }
+        return Task { @MainActor in
+            for await (ids, state) in updates {
+                if Task.isCancelled { return }
+                receive(ids, state)
             }
         }
     }
@@ -96,6 +142,7 @@ final class CaptureStore: ObservableObject {
         automaticallyIndexOCR = startOCRIndexing
         automaticallyIndexVisuals = startVisualIndexing && !ProcessInfo.processInfo.arguments.contains("--self-test")
         disk = try LibraryDisk(root: root)
+        searchEngine = SemanticSearch(root: root)
         captures = try disk.load()
         // Private captures are never read from the index. A normal store open
         // removes temporary files left by a previous interrupted session.
@@ -110,7 +157,14 @@ final class CaptureStore: ObservableObject {
             normalizeCurrentPreviews()
             try disk.save(captures)
         }
-        searchSubscription = Publishers.CombineLatest3($query, $captures, $semanticSearchEnabled).debounce(for: .milliseconds(180), scheduler: DispatchQueue.main).sink { [weak self] _ in self?.refreshSearch() }
+        let documents = $captures.map { items -> [SearchDocument] in
+            items.compactMap(SearchDocument.init)
+        }.removeDuplicates()
+        indexSubscription = documents.combineLatest($semanticSearchEnabled.removeDuplicates())
+            .sink { [weak self] pair in self?.updateIndex(pair.0, enabled: pair.1) }
+        searchSubscription = Publishers.CombineLatest3($query, documents, $semanticSearchEnabled)
+            .dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshSearch() }
         thumbnails.countLimit = 150; thumbnails.totalCostLimit = 96 * 1024 * 1024
         // Resume indexing interrupted by a quit or crash, including older indexes.
         DispatchQueue.main.async { [weak self] in
@@ -250,10 +304,14 @@ final class CaptureStore: ObservableObject {
             if $0.isPinned { $0.onShelf = false; if $0.reviewedAt == nil { $0.reviewedAt = Date() } }
         }
     }
-    func copyText(_ item: Capture) {
-        guard !item.text.isEmpty else { error = "No recognized text is available for this screenshot."; return }
+    @discardableResult func copyText(_ item: Capture) -> Bool {
+        guard !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            error = "No recognized text is available for this screenshot."; return false
+        }
         pasteboard.clearContents()
-        if pasteboard.setString(item.text, forType: .string) { showCopyConfirmation(item.id); consume(item.id) }
+        guard pasteboard.setString(item.text, forType: .string) else { return false }
+        showCopyConfirmation(item.id, message: "Text copied"); consume(item.id)
+        return true
     }
     func consume(_ id: UUID) { update(id) { $0.onShelf = false } }
     @discardableResult func prepareUpload(_ item: Capture) -> Bool {
@@ -293,11 +351,11 @@ final class CaptureStore: ObservableObject {
         thumbnails.object(forKey: "\(item.id)-\(item.revision)" as NSString)
     }
 
-    private static func decodeThumbnail(at url: URL) -> CGImage? {
+    private static func decodeThumbnail(at url: URL, maxSize: Int = 700) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 700,
+            kCGImageSourceThumbnailMaxPixelSize: maxSize,
             kCGImageSourceShouldCacheImmediately: true
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
@@ -315,11 +373,11 @@ final class CaptureStore: ObservableObject {
         return Self.decodeThumbnail(at: disk.url(item)).map { cacheThumbnail($0, for: item) }
     }
 
-    @MainActor func loadShelfThumbnail(_ item: Capture) async -> NSImage? {
-        if let cached = cachedThumbnail(item) { return cached }
+    @MainActor func loadShelfThumbnail(_ item: Capture, forPin: Bool = false) async -> NSImage? {
+        if !forPin, let cached = cachedThumbnail(item) { return cached }
         let url = disk.url(item)
         let decode = Task.detached(priority: .userInitiated) {
-            Task.isCancelled ? nil : Self.decodeThumbnail(at: url)
+            Task.isCancelled ? nil : Self.decodeThumbnail(at: url, maxSize: forPin ? 2560 : 700)
         }
         let image = await withTaskCancellationHandler {
             await decode.value
@@ -327,7 +385,8 @@ final class CaptureStore: ObservableObject {
             decode.cancel()
         }
         guard !Task.isCancelled, let image else { return nil }
-        return cacheThumbnail(image, for: item)
+        // Keep the larger reference only while its pin is on screen.
+        return forPin ? NSImage(cgImage: image, size: .zero) : cacheThumbnail(image, for: item)
     }
     @discardableResult func add(_ image: CGImage, title: String? = nil, metadata: CaptureMetadata? = nil, privateCapture: Bool = false, encodedPNG: Data? = nil, thumbnail: CGImage? = nil, originalWindow: (Data, WindowAppearance)? = nil) throws -> Capture {
         guard image.width <= 30_000, image.height <= 30_000, image.width * image.height <= 150_000_000 else { throw Imaging.ImageError.tooLarge }
@@ -356,7 +415,6 @@ final class CaptureStore: ObservableObject {
             count += 1
             if count > 3 { next[i].inPreview = false }
         }
-        for i in next.indices where next[i].onShelf && next[i].reviewedAt != nil { next[i].onShelf = false; next[i].inPreview = false }
         do { try disk.save(next) } catch {
             try? FileManager.default.removeItem(at: disk.url(item, original: true)); try? FileManager.default.removeItem(at: disk.url(item)); throw error
         }
@@ -577,7 +635,7 @@ final class CaptureStore: ObservableObject {
         }
         do { try trashCaptures([item.id]) } catch { self.error = error.localizedDescription }
     }
-    deinit { maintenanceTimer?.invalidate() }
+    deinit { indexTask?.cancel(); searchTask?.cancel(); maintenanceTimer?.invalidate() }
 
 }
 

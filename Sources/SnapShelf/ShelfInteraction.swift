@@ -51,6 +51,8 @@ struct ShelfSwipe {
 
 /// Keeps pointer, scrolling, and review timing independent of thumbnail layout.
 final class ShelfInteraction: ObservableObject {
+    @Published private(set) var presented = false
+    var toggleTitle: String { presented && !tucked ? "Hide Shelf" : "Show Shelf" }
     @Published private(set) var tucked = false
     @Published var swipeOffset: CGFloat = 0
     @Published var fold: CGFloat = 0
@@ -92,12 +94,10 @@ final class ShelfInteraction: ObservableObject {
         })
     }
     deinit { expansionTask?.cancel(); settlingTask?.cancel(); reviewTask?.cancel() }
-    func shouldHide(queueCount: Int, pendingCount: Int, afterAction: Bool = false) -> Bool {
-        !manuallyOpened && !dragging && (queueCount == 0 || (!tucked && pendingCount == 0 && (!expanded || afterAction)))
-    }
+    // Hover review clears the unread dot, never queue membership.
     func shouldHideWhenEmpty(queueCount: Int) -> Bool { !manuallyOpened && !dragging && queueCount == 0 }
-    func shouldHideWhenMinimized(pendingCount: Int) -> Bool { !manuallyOpened && !expanded && !dragging && pendingCount == 0 }
     func present(expanded: Bool, manuallyOpened: Bool = false) {
+        presented = true
         expansionTask?.cancel(); settlingTask?.cancel(); reviewTask?.cancel()
         tucked = false
         fold = 0; swipeOffset = 0
@@ -118,7 +118,7 @@ final class ShelfInteraction: ObservableObject {
     func restore() {
         tucked = false
     }
-    func dismiss() { present(expanded: false, manuallyOpened: false) }
+    func dismiss() { present(expanded: false, manuallyOpened: false); presented = false }
     func pointerInside(_ inside: Bool) {
         self.inside = inside
         if pointerIsInside != inside { pointerIsInside = inside }

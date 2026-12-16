@@ -10,10 +10,10 @@ Run `./scripts/check.sh`. It uses temporary libraries and a named clipboard; it 
 | --- | --- |
 | Images and scrolling | Every-pixel overlap offsets, stitching, orientation, window framing, limits, readable drag-provider files |
 | Queue | Current three plus older pending stack; success/cancellation; no backfill; close dismisses all; handled/viewed images do not return on next capture; unread count |
-| Setup | Fresh preferences, login opt-out and approval, permission denial and relaunch, shortcut switching and restore, explicit dismissal, menu and gear, offscreen SwiftUI layouts |
+| Setup | Fresh preferences, login opt-out and approval, permission denial and relaunch, shortcut switching and restore, explicit dismissal, menu and sidebar, offscreen SwiftUI layouts |
 | Interaction | Hover suppression during scroll, stationary stack-edge resize loop, layout exit guard, manual-open persistence, automatic-empty hiding |
-| Editor | Editable round trips, crop/revert, undo/redo, opaque redaction + OCR, save rollback, unchanged-save no-op, inline commit/cancel, zoom anchor and Retina pixel scale |
-| OCR/search | Real Vision words and positions, source/date/tag filters, literal retrieval, local semantic synonyms when available |
+| Editor | Editable round trips, crop/revert, undo/redo, opaque redaction + OCR, save rollback, unchanged-save no-op, inline commit/cancel, zoom anchor and Retina pixel scale, two-finger arrow and cancellation |
+| OCR/search | Real Vision words and positions, source/date/tag filters, literal retrieval, local semantic synonyms when available, floating search ranking and keyboard copy |
 | Visual descriptions | Controlled analyzer: serialized inference, cancel/stale/edit/delete/restart/retry/unavailable handling. Actual model test is a separate opt-in check |
 | Sharing | PNG/JPEG/HEIC decoding, dimensions, original preservation, 1× clipboard preset, bounded JPEG file budget |
 | Privacy/cleanup | Private metadata never persists; no private background indexing; final-user lease; retention protections; partial Trash rollback and persistence |
@@ -42,7 +42,10 @@ Do these in an approved desktop session or on a spare Mac. These are **not impli
 - Manual and optional automatic scrolling on browser/document content, including sticky headers and reaching the end.
 - Open a new installation with an empty library. Test Skip and Escape, each Back action, shortcut recording, launch at login, screen access denial, macOS relaunch and the first capture. Check that usage sharing stays off. Replay Quick Start from Help.
 - On a test account check the optional Mac shortcut switch, first with one key still owned by macOS, then with both keys released. Restore the previous keys in Still and turn the Mac shortcuts back on.
-- Open the Library while a pin is visible. Check the application menu, ⌘, and toolbar gear. Confirm the Dock icon leaves when the last normal window closes. Try recent apps, pinned and edited filters, both thumbnail sizes, and Select → Compare.
+- Open the Library while a pin is visible. Check the application menu, ⌘, and the Settings button at bottom left. Confirm the Dock icon leaves when the last normal window closes. Try recent apps, pinned and edited filters, both thumbnail sizes, and selection with a checkmark, ⌘, ⇧ and a marquee. Open Compare, then start a guide from the Walkthroughs sidebar and confirm the picker stays open.
+- Trigger floating search with Still in the background, including over a full-screen app. Type immediately, navigate results, copy, edit and drag into another app. Escape should return focus to the original app. Confirm private shots never appear.
+- With Pencil selected, draw with one finger and then two on a trackpad. Check arrow direction with natural scrolling on and off, lifting without inertia, a single undo, pinch to zoom and Space-drag to pan.
+- Check the mounted Finder layout with tab bars shown and hidden. Confirm the app and Applications labels fit inside the frame.
 - Capture while all windows are closed; launch at login; shortcut conflicts and custom recording; verify an explicit Quit stops capture.
 - Move shelf/pins across displays; stack hover without movement; scroll while hovered; corner buttons and keyboard actions; close/delete semantics in queue versus History.
 - Drop into Finder, a message composer, browser upload target, and back into Still; cancel a drag; check a destination can read a private dropped file.
@@ -54,6 +57,33 @@ Do these in an approved desktop session or on a spare Mac. These are **not impli
 ## Current release pass
 
 Each entry records what was actually tested for that build. The release manifest includes the source commit, workflow run, supported architectures and DMG checksum. The checklist above covers additional manual tests.
+
+### 2026-12-16 · 1.4.0 candidate, build 41
+
+- **Search** — On this Apple silicon Mac, a cold no-match query in a debug build took 9.5 seconds on build 40. On build 41 the first partial response arrived in 39 ms while the initial background pass ran for 8.8 seconds. Reopening the same 146 synthetic captures returned a completed miss in 29 ms, a synonym-only match in 28 ms and an actionable literal match in 1 ms. Timings measure search model callbacks, excluding window animation and painting.
+- **Pins** — A native panel showed 95 distinct sizes during 149 simulated samples in 0.8 seconds and saved its final position once. Verified subpixel accumulation, minimum and maximum sizes and unpinning with the dismiss shortcut while retaining a normal capture in History. Physical trackpad feel still needs a hands-on check.
+- **Automation** — 68 Swift tests and 426 debug checks passed. Tests cover cold and warm search, corrupt cache recovery, edits, deletion, private exclusion and a new on-device description arriving during an active semantic query. The Raycast extension passed typechecking, five tests, its production build and the dependency audit.
+
+### 2026-12-15 · Local 1.3.0 candidate, build 40
+
+- **Local install** — Built both Mac architectures. Verified the installed signing requirement, executable, existing capture IDs, shortcut settings, a live test-card capture and the search shortcut opening and closing. No public release.
+- **Automation** — 66 unit tests, 419 debug checks and 421 signed app checks passed. The controlled visual-index suite and real on-device model suite passed.
+- **Search** — On a synthetic library of 146 captures, a cold exact query reached the first actionable result in about 6 ms, down from 6.3 seconds. This measures the model callback, excluding window presentation. Semantic refinement took about 6.5 seconds on its first run. Confirmed separate text and image descriptions using local OCR and Apple Intelligence on the sample ticket.
+- **Interaction** — Verified collapse after hovering the fourth capture, the capture button in both appearances, compact toolbar, clickable background tiles, grouped undo, editable curves, word highlights, Focus and Blur. Checked a rendered blackout by inspecting exported pixels and repeating text recognition. Synthetic trackpad sequences cover adjacent contacts, missed gesture starts, momentum, cancellation and concurrent pin movement and scaling.
+- **Hands-on check remaining** — Test close two-finger drags and simultaneous pin translation and resizing on physical trackpads. Event injection cannot test how the hardware distinguishes nearby contacts.
+
+### 2026-12-15 · Local 1.3.0 candidate, build 39
+
+- **Automation** — 62 unit tests, 390 debug checks and 392 signed bundle checks passed. Reviewed the permission, recovery, deferred setup and tour states with synthetic data. The new search binding has coverage for registration conflicts and saved choices.
+- **In-place upgrade** — Verified both architectures, strict signature validation and compatibility with the installed development identity. Verified that the existing Library IDs and previous shortcut assignments survived the update. The installed build captured its own synthetic test window and excluded the covering shelf. Pressing ⌥⇧Space opened and closed the floating panel with the Library active.
+- **Scope** — This pass used an existing permission grant. The first grant, any macOS restart prompt and search over a different full-screen app remain manual checks. No public release was made.
+
+### 2026-12-15 · Local 1.3.0 candidate, build 38
+
+- **Automation** — 62 unit tests and 383 native debug checks passed. The setup checks use simulated permission and login states. Editor checks exercise gesture phases, changing a pencil stroke to an arrow, cancellation, tiny movements and undo.
+- **Interface** — Inspected light and dark Library windows, empty Walkthroughs, selection and the floating panel with sample images in an isolated AppKit test. Invoked the walkthrough and range handlers to check the picker remains visible. Inserted text into the focused search field, checked a single match and tested keyboard copy on a separate pasteboard.
+- **Local DMG** — Inspected Finder with its tab bar showing. Verified both architectures, the Applications link, standard and Retina backgrounds, SHA-256 and strict code signature on the mounted volume. On Apple silicon the packaged app passed 385 native checks, the controlled visual pipeline and real on-device model checks.
+- **Remaining** — Physical two-finger gestures, a clean Mac’s permission prompts and restart, a cross-app shortcut and drag pass including full-screen Spaces, and running this candidate on Intel. This build is ad hoc signed and has no notarization ticket.
 
 ### 2026-12-14 · 1.3.0 Preview 1, build 37
 

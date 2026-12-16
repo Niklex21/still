@@ -49,7 +49,7 @@ Copy, drag, OCR after editing, image descriptions, and public image exports use 
 
 ## Retrieval
 
-Literal search combines title, OCR, valid visual descriptions/tags, and user/source metadata. Smart Search also uses Apple's English `NLEmbedding` sentence vectors. Captions and short OCR chunks are embedded separately so a long page does not drown out a useful visual description. Exact matches retain priority; semantic results are ranked by cosine similarity. Cached vectors are keyed by searchable content, so metadata and revision changes invalidate them.
+Literal search combines title, OCR, valid visual descriptions/tags, and user/source metadata. Smart Search also uses Apple's English `NLEmbedding` sentence vectors. Captions and short OCR chunks are embedded separately so a long page does not drown out a useful visual description. Exact matches retain priority; semantic results are ranked by cosine similarity. The text index normalizes changed fields in memory. Background indexing saves normalized Float vectors in SearchVectors, keyed by capture ID, content, revision and model. Interactive queries embed only the search phrase, score prepared entries with Accelerate and subscribe to index changes during backfill. Raycast's one-shot command can read cached entries but never writes or prunes them.
 
 Vision OCR provides words and their pixel bounds. Foundation Models image understanding is guarded by OS and runtime availability checks, uses a bounded image preview, and has no remote provider. Each result carries the capture revision. The store discards stale responses after edits, deletion, cancellation, or paused analysis. Failed descriptions leave OCR and normal capture actions available.
 

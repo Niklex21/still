@@ -21,6 +21,7 @@ struct SettingsView: View {
     @ObservedObject var preferences: CapturePreferences
     @ObservedObject var setup: SetupSession
     @State var selection: Pane = .general
+    @AppStorage("still.useGlass") private var useGlass = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -33,10 +34,9 @@ struct SettingsView: View {
                     }
                 }
                 Spacer()
-                NavigationRow(title: "Quick Start", symbol: "sparkles") { AppDelegate.shared?.showGuide() }
             }
             .padding(.horizontal, 12).padding(.vertical, 20)
-            .frame(width: 182).background(.bar)
+            .frame(width: 182).background(StillWorkspaceBackground())
             Divider()
             VStack(alignment: .leading, spacing: 0) {
                 Text(selection.rawValue).font(.system(size: 24, weight: .bold)).tracking(-0.7)
@@ -52,7 +52,7 @@ struct SettingsView: View {
                     case .privacy: PrivacySettings(store: store, preferences: preferences)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }.background(Color(nsColor: .windowBackgroundColor))
+            }.background(StillWorkspaceBackground())
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             setup.refresh()
@@ -64,6 +64,7 @@ struct SettingsView: View {
         Form {
             Section {
                 LoginPreference(setup: setup, inForm: true)
+                if #available(macOS 26, *) { Toggle("Liquid Glass in the Library", isOn: $useGlass) }
                 Toggle("Show the floating shelf after capture", isOn: $setup.autoShelf)
                 Picker("Delayed Region timer", selection: $preferences.captureDelay) {
                     Text("3 seconds").tag(3); Text("5 seconds").tag(5); Text("10 seconds").tag(10)
@@ -85,6 +86,7 @@ struct SettingsView: View {
                 }
             }
             Section("Library") {
+                LabeledContent("Setup and tips") { Button("Replay Quick Start…") { AppDelegate.shared?.showGuide() } }
                 LabeledContent("Stored on this Mac") {
                     Button("Show in Finder") { NSWorkspace.shared.open(store.disk.root) }
                 }

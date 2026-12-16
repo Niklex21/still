@@ -34,7 +34,7 @@ staging=$(mktemp -d "$PWD/.build/StillDMG.XXXXXX")
 trap 'rm -rf "$staging"' EXIT
 mkdir -p "$staging/volume"
 ditto "$app" "$staging/volume/Still.app"
-ln -s /Applications "$staging/volume/Applications"
+
 # The ticket is stapled to the app before the final DMG is assembled.
 if [[ -n "${STILL_NOTARY_PROFILE:-}" ]]; then
   ditto -c -k --sequesterRsrc --keepParent "$staging/volume/Still.app" "$staging/Still-notarize.zip"
@@ -42,7 +42,25 @@ if [[ -n "${STILL_NOTARY_PROFILE:-}" ]]; then
   xcrun stapler staple "$staging/volume/Still.app"
   xcrun stapler validate "$staging/volume/Still.app"
 fi
-hdiutil create -volname Still -srcfolder "$staging/volume" -ov -format UDZO -imagekey zlib-level=9 "$PWD/dist/$name.dmg"
+# Lay out Finder without Apple Events, Accessibility or a visible desktop.
+tools="$PWD/.build/installer-tools"
+if [[ ! -x "$tools/bin/python" ]]; then python3 -m venv "$tools"; fi
+"$tools/bin/python" -m pip install --disable-pip-version-check --only-binary :all: --require-hashes -r scripts/installer-requirements.txt
+swift -module-cache-path "$PWD/.build/module-cache" scripts/installer-art.swift "$staging"
+"$tools/bin/python" -m dmgbuild -s scripts/installer-layout.py \
+    -D "app=$staging/volume/Still.app" -D "art=$staging/Drag.png" Still "$staging/$name.dmg"
+# Verify the actual payload. Finder attributes added during layout can break
+# strict code signature verification even if the original bundle was valid.
+(
+    mkdir "$staging/check"
+    hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$staging/check" "$staging/$name.dmg"
+    trap 'hdiutil detach "$staging/check"' EXIT
+    codesign --verify --deep --strict "$staging/check/Still.app"
+    test "$(readlink "$staging/check/Applications")" = /Applications
+    test -s "$staging/check/.background.tiff"
+    test -s "$staging/check/.DS_Store"
+)
+mv "$staging/$name.dmg" "$PWD/dist/$name.dmg"
 if [[ -n "${STILL_NOTARY_PROFILE:-}" ]]; then
   codesign --sign "$STILL_SIGNING_IDENTITY" --timestamp "$PWD/dist/$name.dmg"
   xcrun notarytool submit "$PWD/dist/$name.dmg" --keychain-profile "$STILL_NOTARY_PROFILE" --wait

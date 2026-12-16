@@ -14,6 +14,8 @@ Enable **Global Privacy Control** or **Do Not Track** in your browser to skip th
 
 By default, Still stores its library in `~/Library/Application Support/Still/`. This includes PNG images, immutable originals, editable annotation bases, OCR text, image descriptions, capture timestamps, source application/window names, notes/tags, walkthrough projects, and upload exports. Preferences use macOS UserDefaults. `STILL_DATA_DIR` can select another library for development.
 
+Smart Search saves a local `SearchVectors/` cache in the library. Each entry contains numeric representations of saved screenshots and their metadata and integrity checks. It contains no image files, raw text or search queries. Treat the cache as sensitive like your library. Still skips private captures, removes obsolete entries during indexing and rebuilds the cache if it is missing. Turning off Smart Search clears it.
+
 Files are not encrypted by Still. macOS account permissions and FileVault govern access. Any backup or sync software you run may copy them. Still's Raycast extension reads the same local public library. Sharing, dragging, copying, and explicitly exporting send data to the app or location you choose. Still cannot control destination apps, clipboard history tools, backups, or uploaded copies.
 
 ## Private Region

@@ -41,30 +41,37 @@ enum ReleaseReadinessSelfTest {
                    settings?.keyEquivalent == "," && settings?.keyEquivalentModifierMask == .command,
                    "The Still application menu routes Command-comma to Settings")
         let toolbar = NSToolbar(identifier: "Still.Test.Library")
-        let gearID = NSToolbarItem.Identifier("settings")
-        let gear = delegate.toolbar(toolbar, itemForItemIdentifier: gearID, willBeInsertedIntoToolbar: true)
-        try expect(delegate.toolbarDefaultItemIdentifiers(toolbar).contains(gearID) && gear?.image != nil &&
-                   gear?.target === delegate && gear?.action == settings?.action && gear?.label == "Settings",
-                   "Library toolbar includes a visible Settings gear wired to the same action")
+        let identifiers = delegate.toolbarDefaultItemIdentifiers(toolbar).map(\.rawValue)
+        try expect(identifiers.suffix(2) == ["search","filters"] && Set(identifiers).isDisjoint(with: ["settings","capture","import"]),
+                   "Library toolbar pairs search with filters and leaves capture and settings in the sidebar")
         let context = CGContext(data: nil,width: 800,height: 500,bitsPerComponent: 8,bytesPerRow: 0,space: CGColorSpace(name: CGColorSpace.sRGB)!,bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.setFillColor(NSColor.systemIndigo.cgColor); context.fill(CGRect(x: 0,y: 0,width: 800,height: 500))
         context.setFillColor(NSColor.white.cgColor); context.fill(CGRect(x: 60,y: 70,width: 680,height: 360))
         let image = context.makeImage()!
         let a = try store.add(image,title: "One"), b = try store.add(image,title: "Two"), c = try store.add(image,title: "Three"), d = try store.add(image,title: "Four")
         try expect(store.compactShelf.recent.map(\.id) == [d.id,c.id,b.id] && store.compactShelf.older.map(\.id) == [a.id], "Queue keeps three current captures and a genuinely pending older stack")
+        let stack = ShelfInteraction(reviewDelay: 0.02, expansionDelay: 0.01, collapseDelay: 0.02)
+        stack.onViewed = { store.markReviewed($0) }
+        stack.present(expanded: false)
+        stack.pointerInside(true); stack.stackHovered(true); settle()
+        stack.visibleItems(Set(store.shelf.map(\.id))); settle()
+        try expect(stack.expanded && store.pendingCount == 0, "Hovering over the fourth preview opens the stack and clears the visible unread dots")
+        stack.pointerInside(false); settle()
+        try expect(!stack.expanded && !stack.shouldHideWhenEmpty(queueCount: store.shelf.count) &&
+                   store.compactShelf.recent.map(\.id) == [d.id,c.id,b.id] && store.compactShelf.older.map(\.id) == [a.id],
+                   "Leaving the stack keeps all four screenshots in the exact same queue slots")
         store.finishShelfDrag(d.id,succeeded: true); store.consume(c.id); store.consume(b.id); store.consume(a.id)
         let interaction = ShelfInteraction()
         try expect(interaction.shouldHideWhenEmpty(queueCount: store.pendingCount), "Automatic shelf hides after the final successful action")
         interaction.present(expanded: true)
-        try expect(!interaction.shouldHide(queueCount: 1,pendingCount: 0), "Hover review leaves an expanded queue available for its action buttons")
-        try expect(interaction.shouldHide(queueCount: 1,pendingCount: 0,afterAction: true), "A completed action hides an automatic panel when no screenshots need attention")
+        try expect(!interaction.shouldHideWhenEmpty(queueCount: 1), "A remaining reviewed preview stays visible after another capture is used")
         interaction.present(expanded: true,manuallyOpened: true)
         try expect(!interaction.shouldHideWhenEmpty(queueCount: store.pendingCount), "Explicit History stays open with an empty queue")
         let fresh = try store.add(image,title: "Fresh")
         try expect(store.compactShelf.recent.map(\.id) == [fresh.id] && store.compactShelf.older.isEmpty, "A fresh capture never resurrects handled history")
         store.markReviewed(fresh.id)
         let newer = try store.add(image,title: "After viewing")
-        try expect(store.compactShelf.recent.map(\.id) == [newer.id], "A previously viewed preview stays in History when a new capture arrives")
+        try expect(store.compactShelf.recent.map(\.id) == [newer.id, fresh.id], "A new capture does not evict an unactioned preview after hovering")
         store.consume(newer.id)
         store.dismissCurrentPreviews()
         try expect(store.shelf.isEmpty && store.history.count == 6, "Closing the preview dismisses the whole queue and preserves History")
@@ -117,6 +124,7 @@ enum ReleaseReadinessSelfTest {
         try expect(!retainedStore.captures.contains { $0.id == fresh.id } && !(try retainedStore.disk.load()).contains { $0.id == fresh.id }, "Successful deletion persists and cannot return on restart")
         // Disable real cleanup before running the main loop again.
         retainedStore.preferences.retentionDays = 0
+        checks += try MarkupSelfTest.run(image: image, store: store, item: a, settings: defaults)
         let editor = try EditorController(item: a,store: store), canvas = editor.model.canvas!
         canvas.frame = CGRect(x: 0,y: 0,width: 700,height: 440)
         let revision = store.captures.first { $0.id == a.id }!.revision; editor.save()
@@ -167,8 +175,9 @@ enum ReleaseReadinessSelfTest {
         try expect(testStats.request(for: .imageAdded) == nil, "Withdrawing consent stops new requests")
         let report = URLComponents(url: StillSupport.bugReport, resolvingAgainstBaseURL: false)!
         try expect(report.host == "github.com" && report.path == "/Niklex21/still/issues/new" && Set(report.queryItems!.map(\.name)) == ["template", "version"], "Bug reporting opens an editable version-only form")
-        let setup = SetupSession(defaults: defaults, services: .init(hasAccess: { false }, requestAccess: { false },
-            openPrivacy: {}, loginStatus: { .enabled }, setLogin: { _ in }, openLoginItems: {}))
+        var screenGranted = false
+        let setup = SetupSession(defaults: defaults, services: .init(hasAccess: { screenGranted }, requestAccess: { false },
+            openPrivacy: {}, loginStatus: { .enabled }, setLogin: { _ in }, openLoginItems: {}, hasRaycast: { true }))
         let quickKeys = GlobalShortcutManager(defaults: defaults)
         let quickStart = GettingStarted(shortcuts: quickKeys, usage: testStats, setup: setup, done: {}, tryCapture: {})
         let guideSize = NSHostingView(rootView: quickStart).fittingSize
@@ -178,14 +187,29 @@ enum ReleaseReadinessSelfTest {
         try snapshot("quick-keys", quickStart, guideSize)
         setup.go(to: .access)
         try snapshot("quick-access", quickStart, guideSize)
-        setup.askForAccess()
+        setup.openAccessSettings()
         try snapshot("quick-retry", quickStart, guideSize)
+        setup.go(to: .tour)
+        try snapshot("quick-skipped", quickStart, guideSize)
+        setup.go(to: .access)
+        screenGranted = true
+        setup.refreshAccess()
+        try snapshot("quick-approved", quickStart, guideSize)
+        setup.go(to: .tour)
+        try snapshot("quick-tour", quickStart, guideSize)
+        for scene in [SetupTour.Scene.edit, .search] {
+            let tour = SetupTour(shortcuts: quickKeys, usage: testStats, setup: setup, scene: scene)
+            try snapshot(scene == .edit ? "quick-markup" : "quick-search-tip", tour,
+                         CGSize(width: guideSize.width, height: guideSize.height - 69))
+        }
+        try expect(!testStats.enabled, "Tour examples leave the usage choice off until the user opts in")
         try snapshot("background", WindowAppearanceSettings(preferences: preferences, root: store.disk.root), CGSize(width: 585, height: 510))
         try snapshot("settings", SettingsView(store: store, shortcuts: quickKeys, preferences: preferences, setup: setup), CGSize(width: 790, height: 566))
         let guidePage = MacShortcutGuide(manager: quickKeys)
         let keyboardSize = NSHostingView(rootView: guidePage).fittingSize
         try expect(keyboardSize.width <= GettingStarted.width && keyboardSize.height < GettingStarted.height, "Mac shortcut guide fits inside the setup window")
         try snapshot("mac-key-guide", guidePage, keyboardSize)
+        setup.go(to: .welcome)
         let guide = QuickStartWindow(setup: quickStart)
         guide.contentView?.layoutSubtreeIfNeeded()
         try expect(guide.contentView?.bounds.size == guideSize, "The welcome art fills the title bar without adding a second top inset")
@@ -211,7 +235,115 @@ enum ReleaseReadinessSelfTest {
         try expect(store.filtered.contains { $0.id == b.id } && store.filtered.allSatisfy { $0.isPinned && !$0.isPrivate },
                    "Pinned shows only floating references from history")
         store.filter = "all"
-        try snapshot("library",LibraryView(store: store),CGSize(width: 1080,height: 720))
+        defaults.set(false, forKey: "still.useGlass")
+        let library = LibraryView(store: store).defaultAppStorage(defaults)
+        try snapshot("library",library,CGSize(width: 1080,height: 720))
+        try snapshot("library-light",library.preferredColorScheme(.light).environment(\.colorScheme,.light), CGSize(width: 980,height: 640))
+        store.filter = "walkthroughs"
+        try snapshot("walkthrough-list",library,CGSize(width: 820,height: 550))
+        store.filter = "all"
+        let lookup = QuickSearchModel(store: store)
+        try snapshot("quick-search",QuickSearchView(model: lookup),QuickSearchPanel.size)
+        try expect(lookup.current?.id == store.history.first?.id && lookup.results.count == store.history.count &&
+                   lookup.results.allSatisfy { !$0.isPrivate }, "Floating search includes all saved shots and excludes private ones")
+        lookup.step(1)
+        try expect(lookup.current?.id == store.history[1].id, "Floating search navigates by keyboard")
+        let libraryQuery = store.query
+        lookup.query = "imaginary-result"
+        lookup.query = "One"
+        let searchLimit = Date(timeIntervalSinceNow: 8)
+        while lookup.searching && Date() < searchLimit { settle() }
+        try expect(!lookup.searching && lookup.results.contains { $0.title == "One" } && store.query == libraryQuery,
+                   "Floating search only shows the latest query and leaves Library search untouched")
+        lookup.query = ""
+        try expect(lookup.results.count == store.history.count, "Clearing search immediately restores recents")
+        let panel = QuickSearchPanel(store: store)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        func press(_ code: UInt16, _ characters: String) {
+            guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                               windowNumber: panel.windowNumber, context: nil, characters: characters,
+                                               charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) else { return }
+            panel.sendEvent(event)
+        }
+        press(125, "\u{F701}")
+        try expect(panel.model.selection == store.history[1].id && panel.canBecomeKey && !panel.canBecomeMain &&
+                   panel.styleMask.contains(.nonactivatingPanel), "Down selects the next result in a nonactivating search panel")
+        press(126, "\u{F700}")
+        let copyID = store.history.first?.id, previousCopies = clipboard.changeCount
+        press(36, "\r")
+        try expect(store.copiedID == copyID && clipboard.changeCount > previousCopies && NSImage(pasteboard: clipboard) != nil,
+                   "Return copies the selected search result as an image on the isolated pasteboard")
+        let searchStore = try CaptureStore(root: root.appendingPathComponent("search"), preferences: preferences,
+                                           startVisualIndexing: false, startOCRIndexing: false, pasteboard: clipboard)
+        var one = Capture(title: "Studio", width: 800, height: 500)
+        one.text = "San Francisco\nAnnual review"
+        one.visualIndex = VisualIndex(summary: "A white building overlooking the ocean.", keywords: ["coast"], revision: 0)
+        var two = Capture(title: "Ticket", width: 800, height: 500)
+        two.text = "A second annual review"
+        searchStore.captures = [secret, one, two, a]
+        let searchPanel = QuickSearchPanel(store: searchStore)
+        let instant = searchPanel.model
+        func waitForResult() {
+            let end = Date().addingTimeInterval(2)
+            while instant.actionable == nil && Date() < end { settle(0.005) }
+        }
+        // Observe the actual delivery order. A fast warm query may already
+        // have finished both passes by the time the run loop returns.
+        var firstPass: [UUID]?
+        let probe = searchStore.search(items: searchStore.history, text: "annual") { ids, state in
+            if firstPass == nil { firstPass = state == nil ? ids : [] }
+        }
+        instant.query = "annual"; waitForResult()
+        let firstDeadline = Date().addingTimeInterval(2)
+        while firstPass == nil && Date() < firstDeadline { settle(0.005) }
+        probe.cancel()
+        try expect(firstPass == [one.id, two.id] && instant.actionable?.id == one.id &&
+                   instant.results.prefix(2).map(\.id) == [one.id, two.id],
+                   "Both exact hits arrive before related results and are actionable")
+        instant.step(1)
+        let settleUntil = Date().addingTimeInterval(10)
+        while instant.searching && Date() < settleUntil { settle() }
+        try expect(!instant.searching && instant.actionable?.id == two.id, "Refinement keeps the user's current selection")
+        instant.query = "coast"; waitForResult()
+        try expect(instant.actionable?.currentDescription == one.visualIndex?.summary, "An image keyword reveals the on-device description even with OCR")
+        searchPanel.performSelection(.copyDescription)
+        try expect(clipboard.string(forType: .string) == one.visualIndex?.summary, "Copy description keeps the AI summary separate from OCR")
+        searchStore.semanticSearchEnabled = false
+        let textPanel = QuickSearchPanel(store: searchStore)
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .shift], timestamp: 0,
+                                     windowNumber: textPanel.windowNumber, context: nil, characters: "C",
+                                     charactersIgnoringModifiers: "c", isARepeat: false, keyCode: 8)!
+        textPanel.sendEvent(event)
+        try expect(clipboard.string(forType: .string) == one.text, "Command-Shift-C copies only recognized text, including line breaks")
+        let stalePanel = QuickSearchPanel(store: searchStore)
+        let unchanged = clipboard.changeCount
+        searchStore.update(one.id) { $0.text = ""; $0.revision += 1 }
+        stalePanel.sendEvent(event)
+        try expect(clipboard.changeCount == unchanged && searchStore.history.first?.currentDescription == nil,
+                   "No stale text or AI description is copied when the screenshot revision changes")
+        stalePanel.dismiss()
+        searchStore.query = "annual"
+        let libraryDeadline = Date().addingTimeInterval(2)
+        while searchStore.waitingForSearch && Date() < libraryDeadline { settle(0.01) }
+        try expect(searchStore.filtered.map(\.id) == [two.id] && !searchStore.waitingForSearch,
+                   "Library shares fast literal results and invalidates edited OCR without the model")
+        if SemanticSearch().available {
+            searchStore.semanticSearchEnabled = true
+            let live = QuickSearchModel(store: searchStore)
+            live.query = "car on a road"
+            // A result arriving after a miss must appear without retyping.
+            let missDeadline = Date().addingTimeInterval(5)
+            while (live.searching || live.indexingRelated) && Date() < missDeadline { settle(0.005) }
+            try expect(!live.searching && !live.indexingRelated && live.results.isEmpty, "A miss completes without a stuck progress indicator")
+            searchStore.update(two.id) {
+                $0.visualIndex = VisualIndex(summary: "An automobile driving along a highway.", keywords: ["vehicle"], revision: $0.revision)
+            }
+            let matchDeadline = Date().addingTimeInterval(5)
+            while live.actionable?.id != two.id && Date() < matchDeadline { settle(0.005) }
+            try expect(live.actionable?.id == two.id && !live.actionable!.matches(live.query),
+                       "New image descriptions update a live semantic query without retyping")
+            live.stop()
+        }
         try snapshot("editor",EditorView(model: editor.model, item: a, store: store, controller: editor),CGSize(width: 1000,height: 700))
         try snapshot("export",ExportView(item: a,store: store),CGSize(width: 470,height: 510))
         try snapshot("privacy",PrivacySettings(store: store, preferences: preferences),CGSize(width: 580,height: 570))
@@ -263,7 +395,7 @@ enum ReleaseReadinessSelfTest {
         try expect(canvas.render().width == 720 && canvas.render().height == 440 && canvas.renderContent().width == 600 &&
                    canvas.state.contentOrigin == CGPoint(x: 10,y: 0), "Frames surround cropped pixels while OCR sees only the content")
         try expect(centerIsWhite(canvas.render()) && centerIsWhite(canvas.renderContent()), "The cropped screenshot remains opaque and intact on a colored background")
-        try snapshot("frame-inspector", BackgroundInspector(canvas: canvas), CGSize(width: 300,height: 405))
+        try snapshot("frame-inspector", BackgroundInspector(canvas: canvas), CGSize(width: 310,height: 362))
         try snapshot("editor-framed", EditorView(model: editor.model, item: a, store: store, controller: editor), CGSize(width: 950,height: 640))
         editor.save()
         let savedFrame = try store.disk.load().first { $0.id == a.id }!

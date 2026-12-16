@@ -13,9 +13,14 @@ struct ScreenshotDragView: NSViewRepresentable {
     var onEnd: (Bool) -> Void = { _ in }
     func makeNSView(context: Context) -> ImageDragView { ImageDragView() }
     func updateNSView(_ view: ImageDragView, context: Context) {
+        let changed = view.image !== image || view.fill != fill || view.moveWindowOnDrag != moveWindowOnDrag
         view.image = image; view.url = url; view.fill = fill; view.moveWindowOnDrag = moveWindowOnDrag
         view.onClick = onClick; view.onBegin = onBegin; view.onEnd = onEnd
-        view.needsDisplay = true
+        if moveWindowOnDrag {
+            if !view.wantsLayer { view.wantsLayer = true }
+            view.layerContentsRedrawPolicy = .onSetNeedsDisplay
+        }
+        if changed { view.needsDisplay = true }
     }
     final class ImageDragView: NSView, NSDraggingSource {
         var image: NSImage?
@@ -30,6 +35,15 @@ struct ScreenshotDragView: NSViewRepresentable {
         private var isDragging = false
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override var mouseDownCanMoveWindow: Bool { false }
+        // Pins resize continuously. Let Core Animation scale one backing
+        // image instead of resampling it on the CPU for every touch event.
+        override var wantsUpdateLayer: Bool { moveWindowOnDrag }
+        override func updateLayer() {
+            guard moveWindowOnDrag else { super.updateLayer(); return }
+            layer?.contentsGravity = .resizeAspect
+            layer?.minificationFilter = .trilinear
+            layer?.contents = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
         override func draw(_ dirtyRect: NSRect) {
             guard let image, image.size.width > 0, image.size.height > 0 else { return }
             let scale = fill ? max(bounds.width / image.size.width, bounds.height / image.size.height) : min(bounds.width / image.size.width, bounds.height / image.size.height)

@@ -75,6 +75,7 @@ struct CaptureCard: View {
     let item: Capture
     var compact = false
     var selecting = false
+    var select: ((NSEvent.ModifierFlags) -> Void)?
     @State private var hover = false
     @State private var decoded: NSImage?
     @State private var decodedKey: String?
@@ -92,7 +93,11 @@ struct CaptureCard: View {
                 RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.04))
                 if let image = store.cachedThumbnail(item) ?? (decodedKey == key ? decoded : nil) {
                     ScreenshotDragView(image: image, url: store.disk.url(item),
-                        onClick: { count in if count == 2 { AppDelegate.shared?.edit(item) } },
+                        onClick: { count in
+                            let flags = NSEvent.modifierFlags
+                            if !flags.intersection([.command,.shift]).isEmpty { select?(flags) }
+                            else if count == 2 { AppDelegate.shared?.edit(item) }
+                        },
                         onBegin: {
                             store.beginShelfDrag(item.id)
                             AppDelegate.shared?.updateHoverTarget(nil, source: "library:\(item.id)")
@@ -119,18 +124,28 @@ struct CaptureCard: View {
                 if item.isPrivate { Image(systemName: "lock.fill").foregroundStyle(.purple).accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(size: compact ? 12 : 13, weight: .semibold)).lineLimit(1)
+                    if !store.query.isEmpty {
+                        SearchSnippet(item: item, query: store.query).font(.system(size: 12))
+                    }
                     Text("\(item.createdAt.formatted(date: store.query.isEmpty ? .omitted : .abbreviated, time: .shortened))  ·  \(item.width) × \(item.height)")
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
-                if store.indexing.contains(item.id) { ProgressView().controlSize(.mini).help("Recognizing text locally") }
+                if hover, let select {
+                    Button { select(NSEvent.modifierFlags) } label: {
+                        Image(systemName: "checkmark.circle").font(.system(size: 16))
+                            .frame(width: 23, height: 28).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help("Select • Shift-click a range or ⌘-click more shots")
+                        .accessibilityLabel("Select screenshot")
+                }
+                if !hover && store.indexing.contains(item.id) { ProgressView().controlSize(.mini).help("Recognizing text locally") }
                 if item.isPinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Pinned") }
                 if !item.isPrivate {
                     Button { store.update(item.id) { $0.favorite.toggle() } } label: {
                         Image(systemName: item.favorite ? "star.fill" : "star")
                             .foregroundStyle(item.favorite ? Color.orange : Color.secondary)
                             .frame(width: 24, height: 28).contentShape(Rectangle())
-                    }.buttonStyle(.plain).help(item.favorite ? "Remove from Favorites" : "Add to Favorites")
+                    }.buttonStyle(.plain).help(item.favorite ? "Remove from Favorites" : "Keep in Favorites and protect from automatic cleanup")
                         .accessibilityLabel(item.favorite ? "Remove from Favorites" : "Add to Favorites")
                 }
             }.padding(.top, 9).padding(.horizontal, 3)
@@ -153,7 +168,7 @@ struct CaptureCard: View {
             Button("Copy Recognized Text") { store.copyText(item) }.disabled(item.text.isEmpty)
             Button(actionLabel(.description, item: item)) { AppDelegate.shared?.showDescription(item.id) }
             Button(item.onShelf ? "Remove from Shelf" : "Add to Shelf") { store.update(item.id) { $0.onShelf.toggle() }; if !item.onShelf { AppDelegate.shared?.showShelf() } }
-            Button(item.favorite ? "Unfavorite" : "Favorite") { store.update(item.id) { $0.favorite.toggle() } }
+            if !item.isPrivate { Button(item.favorite ? "Remove from Favorites" : "Add to Favorites") { store.update(item.id) { $0.favorite.toggle() } } }
             Button("Rename…") { AppDelegate.shared?.rename(item) }
             Button("Export / Resize…") { store.export(item) }
             Button("Show in Finder") { store.showInFinder(item) }
@@ -162,6 +177,7 @@ struct CaptureCard: View {
         }
         .accessibilityElement(children: .contain).accessibilityLabel(title)
         .accessibilityAction(named: "Edit") { AppDelegate.shared?.edit(item) }
+        .accessibilityAction(named: "Select screenshot") { select?([]) }
     }
 }
 
@@ -498,9 +514,8 @@ struct ShelfView: View {
         .onChange(of: store.compactShelf.columnCount) { _, _ in
             if !interaction.expanded { AppDelegate.shared?.expandShelf(false) }
         }
-        .onChange(of: store.shelf.count) { _, _ in AppDelegate.shared?.hideShelfIfReviewed(afterAction: true) }
-        .onChange(of: store.pendingCount) { _, _ in AppDelegate.shared?.hideShelfIfReviewed() }
-        .onChange(of: store.copiedID) { _, id in if id == nil { AppDelegate.shared?.hideShelfIfReviewed(afterAction: true) } }
+        .onChange(of: store.shelf.count) { _, _ in AppDelegate.shared?.hideShelfIfEmpty() }
+        .onChange(of: store.copiedID) { _, id in if id == nil { AppDelegate.shared?.hideShelfIfEmpty() } }
         .onDrop(of: [.fileURL], isTargeted: nil) { importDrop($0, store: store) }
     }
     private func updateVisibleItems(_ frames: [UUID: CGRect], size: CGSize) {
@@ -643,6 +658,7 @@ struct ShelfThumbnail: View {
     private var thumbnailKey: String { "\(item.id)-\(item.revision)" }
     private var displayedThumbnail: NSImage? {
         if expanded {
+            if pinned && loadedKey == thumbnailKey, let loadedThumbnail { return loadedThumbnail }
             return store.cachedThumbnail(item) ?? (loadedKey == thumbnailKey ? loadedThumbnail : nil)
         }
         return store.thumbnail(item)
@@ -680,15 +696,15 @@ struct ShelfThumbnail: View {
         .background(ShelfHoverArea { interaction.pointer(over: item.id, inside: $0) })
         .onDisappear { interaction.pointer(over: item.id, inside: false) }
         .task(id: expanded ? thumbnailKey : nil) {
-            guard expanded, store.cachedThumbnail(item) == nil else { return }
-            let image = await store.loadShelfThumbnail(item)
+            guard expanded, pinned || store.cachedThumbnail(item) == nil else { return }
+            let image = await store.loadShelfThumbnail(item, forPin: pinned)
             guard !Task.isCancelled else { return }
             loadedThumbnail = image
             loadedKey = thumbnailKey
         }
         .contextMenu {
             ForEach(ScreenshotAction.allCases.filter { $0 != .none && $0 != .history && $0 != .trash }) { action in
-                Button(actionLabel(action, item: item, inHistory: interaction.manuallyOpened && !pinned), role: action == .dismiss && interaction.manuallyOpened && !pinned ? .destructive : nil) {
+                Button(actionLabel(action, item: item, inHistory: interaction.manuallyOpened && !pinned, pinned: pinned), role: action == .dismiss && interaction.manuallyOpened && !pinned ? .destructive : nil) {
                     AppDelegate.shared?.performScreenshotAction(action, item: item, interaction: interaction, pinned: pinned, inHistory: interaction.manuallyOpened && !pinned)
                 }
                     .disabled(action == .copyText && item.text.isEmpty)
@@ -704,8 +720,11 @@ struct ShelfThumbnail: View {
     var timestamp: String { ShelfTimestamp.label(for: item.createdAt) }
 }
 
-func actionLabel(_ action: ScreenshotAction, item: Capture, inHistory: Bool = false, hints: Bool = true) -> String {
-    let title = action == .dismiss && inHistory ? "Move to Trash…" : action == .pin && item.isPinned ? "Unpin from Screen" : action.title
+func actionLabel(_ action: ScreenshotAction, item: Capture, inHistory: Bool = false, pinned: Bool = false, hints: Bool = true) -> String {
+    let title: String
+    if action == .dismiss && inHistory { title = "Move to Trash…" }
+    else if (action == .dismiss && pinned) || (action == .pin && item.isPinned) { title = "Unpin from Screen" }
+    else { title = action.title }
     guard hints else { return title }
     let key = action.shortcutAction.flatMap { AppDelegate.shared?.shortcuts.bindings[$0]?.displayName }
     return title + (key.map { " · " + $0 } ?? "")
@@ -774,7 +793,7 @@ struct ScreenshotActionOverlay: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: action)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(.plain).disabled(action == .copySharing && store.sharingJobs.contains(item.id))
-            .help(actionLabel(action, item: item, inHistory: inHistory, hints: preferences.controls.hideShortcuts != true)).accessibilityLabel(actionLabel(action, item: item, inHistory: inHistory))
+            .help(actionLabel(action, item: item, inHistory: inHistory, pinned: pinned, hints: preferences.controls.hideShortcuts != true)).accessibilityLabel(actionLabel(action, item: item, inHistory: inHistory, pinned: pinned))
             .onHover { inside in
                 if inside { NSCursor.arrow.set() }
                 if action == .history && !pinned { interaction?.stackHovered(inside, delay: 0.28) }

@@ -152,5 +152,10 @@ public struct WindowAppearance: Codable, Equatable {
     public var shadow = true
     public var dimming: Double = 0.08
     public var imagePath: String?
+    public var rounding: Double?
+    public var cornerFraction: Double {
+        get { max(0, min(0.16, rounding ?? 0.02)) }
+        set { rounding = max(0, min(0.16, newValue)) }
+    }
     public init() {}
 }

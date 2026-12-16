@@ -39,9 +39,8 @@ public struct Capture: Codable, Identifiable, Equatable {
     }
 
     public func matches(_ query: String) -> Bool {
-        let words = query.split(whereSeparator: { $0.isWhitespace })
-        let content = searchText.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-        return words.allSatisfy { content.contains($0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)) }
+        let content = SearchTerms.folded(searchText)
+        return SearchTerms(query).foldedWords.allSatisfy { content.contains($0) }
     }
 }
 

@@ -4,17 +4,17 @@ The DMG contains one self-contained `Still.app` and an Applications shortcut. Us
 
 ## Preview package
 
-On a Mac with the Xcode 27 SDK:
+Run the packaging script on a Mac with the Xcode 27 SDK and Python 3 with `venv`. It installs hash-pinned build tools from `scripts/installer-requirements.txt` into `.build/installer-tools`. It draws the standard and Retina backgrounds from the bundled landscape, sets icon locations without Finder automation and mounts the finished image read-only to verify the application signature and Applications link. The source installer and the app have no Python dependency.
 
 ```sh
-STILL_RELEASE_LABEL=1.3.0-preview.1 ./scripts/package-dmg.sh
+STILL_RELEASE_LABEL=1.4.0-preview.1 ./scripts/package-dmg.sh
 ```
 
 This builds both **arm64 and x86_64** slices and produces:
 
 ```text
-dist/Still-1.3.0-preview.1-universal.dmg
-dist/Still-1.3.0-preview.1-universal.dmg.sha256
+dist/Still-1.4.0-preview.1-universal.dmg
+dist/Still-1.4.0-preview.1-universal.dmg.sha256
 ```
 
 An eligible Apple Silicon Mac is still required for Apple Intelligence image descriptions. The native screenshot/OCR/editor features have their separate OS requirements listed in the README. Universal packaging does not make the optional vision model available on Intel.
@@ -32,7 +32,7 @@ After configuring a notarytool keychain profile on the build machine, run:
 ```sh
 STILL_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
 STILL_NOTARY_PROFILE="your-notary-profile" \
-STILL_RELEASE_LABEL=1.3.0 \
+STILL_RELEASE_LABEL=1.4.0 \
 ./scripts/package-dmg.sh
 ```
 
@@ -63,7 +63,7 @@ Use one GitHub release per distributed build. Preview tags take the form `vX.Y.Z
 3. Create a **draft** against the full commit SHA. The example below assumes the release files and notes are ready. Set `tag` to the new version being staged.
 
 ```sh
-tag=v1.3.0-preview.1
+tag=v1.4.0-preview.1
 commit=$(git rev-parse HEAD)
 base="dist/Still-${tag#v}-universal"
 gh release create "$tag" "$base.dmg" "$base.dmg.sha256" "$base-build.json" \

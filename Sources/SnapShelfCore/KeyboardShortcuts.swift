@@ -19,13 +19,13 @@ public enum ShortcutAction: String, CaseIterable, Codable, Identifiable {
         case .scrolling: return "Capture Scrolling Region"
         case .collapseShelf: return "Collapse / Restore Shelf"
         case .shelf: return "Toggle Shelf"
-        case .library: return "Search Library"
+        case .library: return "Search Screenshots"
         case .copyHovered: return "Copy Full-Size Image"
         case .editHovered: return "Annotate"
         case .pinHovered: return "Pin / Unpin to Screen"
         case .exportHovered: return "Export / Resize…"
         case .reviewHovered: return "Mark as Viewed"
-        case .removeHovered: return "Dismiss Preview / Delete in History"
+        case .removeHovered: return "Dismiss or Unpin / Delete in History"
         case .trashHovered: return "Move Immediately to Trash"
         case .textHovered: return "Copy Recognized Text"
         case .revealHovered: return "Show in Finder"
@@ -66,6 +66,10 @@ public struct ShortcutBindings: Codable, Equatable {
         for (action, key) in zip(ShortcutAction.allCases, [18, 19, 20, 21, 29]) {
             result[action] = KeyboardShortcut(keyCode: UInt32(key), modifiers: modifiers)
         }
+        // Only fresh defaults get these. Never silently fill an intentionally
+        // cleared key or replace a user's saved shortcuts on upgrade.
+        result[.privateRegion] = KeyboardShortcut(keyCode: UInt32(kVK_ANSI_5), modifiers: modifiers)
+        result[.library] = KeyboardShortcut(keyCode: UInt32(kVK_Space), modifiers: modifiers)
         result.addHoverDefaults()
         result.addCollapseDefault()
         return result

@@ -37,6 +37,75 @@ enum SelfTest {
         try expect(store.pendingCount == 1, "New capture awaits attention")
         try expect(FileManager.default.fileExists(atPath: store.disk.url(item, original: true).path), "Original is stored separately")
         let model = EditorModel(), canvas = AnnotationCanvas(image: source, model: model); model.canvas = canvas
+        let pencil = EditorModel(), sketch = AnnotationCanvas(image: source, model: pencil)
+        pencil.canvas = sketch
+        sketch.setFrameSize(CGSize(width: 640, height: 440))
+        sketch.choose(.pen)
+        let center = CGPoint(x: sketch.imageRect.midX, y: sketch.imageRect.midY)
+        sketch.trackpadArrow(phase: .began, origin: center, delta: .zero)
+        sketch.trackpadArrow(phase: .changed, origin: center, delta: .init(x: 70, y: -35))
+        try expect(sketch.pending?.tool == .arrow && sketch.state.marks.isEmpty && pencil.tool == .pen,
+                   "Two fingers preview an arrow without switching away from pencil")
+        sketch.trackpadArrow(phase: .ended, origin: center, delta: .zero)
+        try expect(sketch.state.marks.count == 1 && sketch.state.marks[0].points.count == 2 && sketch.pending == nil,
+                   "Two fingers commit a single editable arrow")
+        sketch.undo(nil)
+        try expect(sketch.state.marks.isEmpty, "One undo removes the gesture arrow")
+        for phase in [NSEvent.Phase.ended, .cancelled] {
+            sketch.trackpadArrow(phase: .began, origin: center, delta: .zero)
+            sketch.trackpadArrow(phase: phase, origin: center, delta: .init(x: 1, y: 1))
+        }
+        try expect(sketch.pending == nil && sketch.state.marks.isEmpty, "Canceled and tiny two-finger movements leave no marks")
+        let origin = CGPoint(x: 18, y: 25), tip = CGPoint(x: 47, y: 36)
+        sketch.pending = Mark(tool: .pen, points: [origin, origin], color: .red, width: 3)
+        sketch.extendStroke(from: origin, to: center, twoFingers: false)
+        try expect(sketch.pending?.tool == .pen && sketch.pending?.points.last == center, "A regular pencil drag stays freehand")
+        sketch.extendStroke(from: origin, to: center, twoFingers: true)
+        sketch.extendStroke(from: origin, to: tip, twoFingers: false)
+        try expect(sketch.pending?.tool == .arrow && sketch.pending?.points == [origin, tip] && pencil.tool == .pen,
+                   "Adding and lifting a second finger replaces the stroke with one straight arrow")
+        sketch.pending = nil
+        let gestureWindow = MarkupWindow(contentRect: sketch.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        gestureWindow.isReleasedWhenClosed = false
+        gestureWindow.contentView = sketch; gestureWindow.canvas = sketch
+        sketch.choose(.arrow)
+        // Send real scroll NSEvents directly through an offscreen window.
+        // They are never posted to the user's session.
+        func scroll(_ phase: CGScrollPhase, dx: Int32 = 0, momentum: Bool = false) {
+            let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: dx, wheel3: 0)!
+            // A physical modifier held during QA must not turn this synthetic
+            // scroll into Command-zoom.
+            event.flags = []
+            event.location = CGPoint(x: center.x, y: (NSScreen.screens.first?.frame.height ?? 0) - center.y)
+            event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
+            if momentum { event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 1) }
+            gestureWindow.sendEvent(NSEvent(cgEvent: event)!)
+        }
+        scroll(.began); scroll(.changed, dx: 60); scroll(.ended); scroll(.changed, dx: 30, momentum: true)
+        try expect(sketch.state.marks.count == 1 && sketch.state.marks.first?.tool == .arrow && !sketch.hasGestureArrow,
+                   "Markup accepts trackpad events with the initial tool and ignores momentum")
+        sketch.undo(nil); sketch.choose(.pen)
+        scroll(.changed, dx: 45); scroll(.ended)
+        try expect(sketch.state.marks.count == 1 && pencil.tool == .pen, "A delayed first phase still draws one arrow in Pencil")
+        sketch.undo(nil)
+        let adjacent = TrackpadPair(.init(x: 10, y: 12), .init(x: 12, y: 12))
+        let parallel = TrackpadPair(.init(x: 38, y: 20), .init(x: 36, y: 20))
+        sketch.updateTouches(adjacent, origin: center)
+        sketch.updateTouches(parallel, origin: center)
+        sketch.updateTouches(nil, origin: center)
+        try expect(sketch.state.marks.count == 1 && sketch.state.marks.first?.tool == .arrow,
+                   "Two adjacent touch contacts can draw without a click or scroll phase")
+        sketch.undo(nil)
+        sketch.updateTouches(adjacent, origin: center)
+        sketch.updateTouches(parallel, origin: center)
+        scroll(.began); scroll(.changed, dx: 30); scroll(.ended)
+        sketch.updateTouches(nil, origin: center)
+        try expect(sketch.state.marks.count == 1, "Overlapping touch and scroll streams never commit twice")
+        sketch.undo(nil)
+        sketch.updateTouches(adjacent, origin: center)
+        sketch.updateTouches(TrackpadPair(.init(x: 0, y: 12), .init(x: 32, y: 12)), origin: center)
+        sketch.updateTouches(nil, origin: center)
+        try expect(sketch.state.marks.isEmpty, "Pinching to zoom does not create an arrow")
         let rendered = try canvas.render()
         func color(_ image: CGImage, _ x: Int, _ y: Int) -> NSColor { NSBitmapImageRep(cgImage: image).colorAt(x: x, y: y)!.usingColorSpace(.sRGB)! }
         let top = color(rendered, 20, 20), bottom = color(rendered, 20, 380)
@@ -169,18 +238,17 @@ enum SelfTest {
         try expect(ShelfInteraction.visibleItems(frames: frames, size: CGSize(width: 200, height: 124)) == [first.id], "Partially hidden thumbnails remain unread")
         try expect(ShelfInteraction.visibleItems(frames: frames, size: CGSize(width: 560, height: 124)) == [first.id, second.id, thirdID], "Expanded viewport includes newly revealed thumbnails")
         interaction.present(expanded: false)
-        try expect(interaction.shouldHideWhenMinimized(pendingCount: 0), "Minimized shelf hides once every capture is viewed")
-        try expect(!interaction.shouldHideWhenMinimized(pendingCount: 1), "A new unread capture makes the minimized shelf available again")
+        try expect(interaction.shouldHideWhenEmpty(queueCount: 0), "An empty capture queue hides")
+        try expect(!interaction.shouldHideWhenEmpty(queueCount: 4), "A reviewed queue stays available")
         interaction.present(expanded: true)
-        try expect(!interaction.shouldHideWhenMinimized(pendingCount: 0), "An explicitly reopened shelf stays available for reviewing history")
         interaction.setExpanded(false)
-        try expect(interaction.shouldHideWhenMinimized(pendingCount: 0), "Leaving a fully reviewed expanded shelf hides its minimized view")
+        try expect(!interaction.shouldHideWhenEmpty(queueCount: 4), "Leaving the expanded fourth preview preserves the compact queue")
         interaction.present(expanded: true, manuallyOpened: true)
         interaction.pointerInside(true)
         interaction.pointerInside(false)
         advance(0.06)
         try expect(interaction.expanded && interaction.manuallyOpened, "A shortcut-opened shelf remains expanded after the pointer leaves")
-        try expect(!interaction.shouldHideWhenMinimized(pendingCount: 0), "Viewing every screenshot does not dismiss a manually opened shelf")
+        try expect(!interaction.shouldHideWhenEmpty(queueCount: 0), "Viewing every screenshot does not dismiss a manually opened shelf")
         interaction.scrolled()
         advance(0.1)
         try expect(interaction.expanded, "Scrolling outside a manually opened shelf does not collapse it")
@@ -216,7 +284,7 @@ enum SelfTest {
         interaction.stackHovered(true)
         advance(0.02)
         try expect(!interaction.expanded, "Dragging a recent preview cannot expand the older stack")
-        try expect(!interaction.shouldHideWhenMinimized(pendingCount: 0), "The last screenshot stays on screen during an active drag")
+        try expect(!interaction.shouldHideWhenEmpty(queueCount: 0), "The last screenshot stays on screen during an active drag")
         let dragged = try store.add(source, title: "Drag this directly")
         let dragView = ScreenshotDragView.ImageDragView()
         let originalURL = store.disk.url(dragged)
@@ -263,8 +331,53 @@ enum SelfTest {
         let pinWindow = PinnedCaptureController(item: pinned, store: store, offset: 0, onHover: { _ in })
         try expect(pinWindow.window?.level == .floating && (pinWindow.window?.frame.maxX ?? 0) <= (NSScreen.main?.visibleFrame.maxX ?? 0), "Pinned window floats within its display")
         try expect(pinWindow.window?.styleMask.contains(.resizable) == true, "Pinned window can be resized")
+        if let win = pinWindow.window, let screen = NSScreen.main?.visibleFrame {
+            win.setFrame(CGRect(x: screen.midX - 150, y: screen.midY - 100, width: 300, height: 200), display: false)
+            let focus = CGPoint(x: 150, y: 100)
+            let pinBefore = win.frame
+            pinWindow.updatePair(TrackpadPair(.init(x: 60, y: 70), .init(x: 140, y: 70)), anchor: focus, time: 1)
+            pinWindow.updatePair(TrackpadPair(.init(x: 50, y: 80), .init(x: 170, y: 80)), anchor: focus, time: 1.1)
+            try expect(win.frame == pinBefore, "Raw touch samples wait for the next display refresh")
+            pinWindow.flushFrame()
+            let moved = win.frame
+            try expect(moved.width > pinBefore.width && moved.midX > pinBefore.midX && moved.midY > pinBefore.midY &&
+                        abs(moved.width / moved.height - 1.5) < 0.02, "A single pinch moves and scales the pin without stretching it")
+            pinWindow.adjust(scale: 2, movement: .zero, anchor: focus, time: 1.12)
+            try expect(win.frame == moved, "A duplicate AppKit pinch cannot double the movement")
+            pinWindow.updatePair(nil, anchor: focus, time: 1.2)
+            pinWindow.adjust(scale: 0.01, movement: .zero, anchor: focus, time: 1.5)
+            pinWindow.flushFrame()
+            try expect(win.frame.width >= 180 && win.frame.height >= 120 && win.frame.width < moved.width,
+                       "Pinching inward respects minimum size")
+            pinWindow.adjust(scale: 20, movement: CGPoint(x: 9999,y: -9999), anchor: focus, time: 2)
+            pinWindow.finishAdjustment()
+            try expect(screen.insetBy(dx: -1, dy: -1).contains(win.frame) && abs(win.frame.width / win.frame.height - 1.5) < 0.02,
+                       "Pins fit the usable display even at an extreme scale and translation")
+        }
+        if let win = pinWindow.window, let screen = NSScreen.main?.visibleFrame {
+            let center = CGPoint(x: 150, y: 100)
+            win.setFrame(CGRect(x: screen.midX - 150, y: screen.midY - 100, width: 300, height: 200), display: false)
+            for i in 0..<30 {
+                pinWindow.adjust(scale: 1.0005, movement: .zero, anchor: center, time: 3 + Double(i) / 240)
+            }
+            pinWindow.finishAdjustment()
+            try expect(abs(win.frame.width - 304.53) < 1, "Tiny pinch deltas accumulate between display frames")
+            let fingers = TrackpadPair(.init(x: 60, y: 70), .init(x: 140, y: 70))
+            let slight = TrackpadPair(.init(x: 59, y: 70), .init(x: 141, y: 70))
+            try expect(slight.magnification(from: fingers) > 1, "A small pinch exceeds the pan jitter threshold")
+        }
         pinWindow.window?.performClose(nil)
         try expect(store.captures.first(where: { $0.id == pin.id })?.isPinned == false && pinChanges == 2, "Closing a pin unpins it without deleting the screenshot")
+        let pinDelegate = AppDelegate()
+        pinDelegate.store = store
+        store.togglePin(pin.id)
+        pinDelegate.updateHoverTarget(pin.id, source: pin.id.uuidString)
+        pinDelegate.performHoveredAction(.removeHovered)
+        try expect(pinDelegate.hoveredCaptureID == nil && store.history.first(where: { $0.id == pin.id })?.isPinned == false &&
+                   FileManager.default.fileExists(atPath: store.disk.url(pin).path),
+                   "The dismiss shortcut over a pin unpins it, clears the target and keeps its file and history")
+        try expect(actionLabel(.dismiss, item: pinned, pinned: true, hints: false) == "Unpin from Screen",
+                   "The pin's dismiss hint identifies the action")
         store.togglePin(missing.id)
         try expect(store.captures.first(where: { $0.id == missing.id })?.isPinned == false, "Missing image cannot create an empty pin")
         try expect(shortcuts.assign(candidate, to: .copyHovered), "Hover shortcut can be customized independently")
@@ -359,6 +472,13 @@ enum SelfTest {
         try expect(!shelfDriver.shelfInteraction.tucked && testPanel.frame.width > ShelfLayout.tuckedSize.width &&
                    Set(store.shelf.map(\.id)) == Set(queuedBefore + [newCapture.id]),
                    "The shelf shortcut restores all queued captures including the newest")
+        let existingQueue = store.shelf.map(\.id)
+        shelfDriver.shelfAction()
+        try expect(!testPanel.isVisible && shelfDriver.shelfInteraction.toggleTitle == "Show Shelf" &&
+                   existingQueue == store.shelf.map(\.id), "Hide Shelf preserves the queue")
+        shelfDriver.shelfAction()
+        try expect(testPanel.isVisible && shelfDriver.shelfInteraction.toggleTitle == "Hide Shelf" &&
+                   existingQueue == store.shelf.map(\.id), "Show Shelf restores the panel and updates the toggle")
         testPanel.orderOut(nil)
         var swipe = ShelfSwipe()
         swipe.move(dx: 25, dy: 2, time: 10)

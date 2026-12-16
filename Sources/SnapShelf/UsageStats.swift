@@ -57,11 +57,31 @@ final class UsageStats: ObservableObject {
 
 struct UsageConsent: View {
     @ObservedObject var usage: UsageStats
+    var compact = false
+    @State private var showInfo = false
+    private let detail = "Usage counts help improve Still. We count captures, copies, drags and exports. We never receive screenshots, text or details of private captures."
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("Share usage counts", isOn: Binding(get: { usage.enabled }, set: usage.setEnabled))
-            Text("Send counts of screenshots added, copied, dragged and exported to PostHog. Images, text and private captures are excluded.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        if compact {
+            HStack(spacing: 6) {
+                Toggle("Share usage counts", isOn: Binding(get: { usage.enabled }, set: usage.setEnabled))
+                    .toggleStyle(.checkbox)
+                Button { showInfo.toggle() } label: {
+                    Image(systemName: "info.circle").foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("What gets shared?")
+                .help(detail)
+                .popover(isPresented: $showInfo) {
+                    Text(detail).fixedSize(horizontal: false, vertical: true)
+                        .padding(16).frame(width: 268)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Help improve Still", isOn: Binding(get: { usage.enabled }, set: usage.setEnabled))
+                    .toggleStyle(.switch).controlSize(.small)
+                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

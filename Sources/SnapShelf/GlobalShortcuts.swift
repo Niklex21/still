@@ -35,12 +35,15 @@ final class GlobalShortcutManager: ObservableObject {
         }
     }
     var usesMacKeys: Bool { Self.macKeys.allSatisfy { bindings[$0.0] == $0.1 } }
+    var macShortcutTitle: String {
+        usesMacKeys ? "Manage macOS screenshot shortcuts…" : "Use macOS screenshot shortcuts in Still…"
+    }
     var canRestorePreviousKeys: Bool { defaults.data(forKey: Self.previousKeys) != nil }
     func retryUnavailable() {
         guard recording == nil, registrationAttempted else { return }
         if eventHandler == nil { start(); return }
         let macBindings = registered.keys.filter { action in
-            Self.macKeys.contains { bindings[action] == $0.1 }
+            action == .library || Self.macKeys.contains { bindings[action] == $0.1 }
         }
         if !macBindings.isEmpty, let macOS = systemShortcuts() {
             for action in macBindings {
@@ -145,10 +148,10 @@ final class GlobalShortcutManager: ObservableObject {
             guard !action.isHoverAction || hoveredTargetActive else { continue }
             guard let shortcut = bindings[action] else { continue }
             if let message = shortcut.validationMessage { errors[action] = message; continue }
-            if Self.macKeys.contains(where: { $0.1 == shortcut }) {
+            if action == .library || Self.macKeys.contains(where: { $0.1 == shortcut }) {
                 if systemKeys == nil { systemKeys = systemShortcuts() }
-                if systemKeys?.contains(shortcut) != false {
-                    errors[action] = "Check this key in System Settings → Keyboard → Keyboard Shortcuts → Screenshots."
+                if systemKeys?.contains(shortcut) == true || (action != .library && systemKeys == nil) {
+                    errors[action] = action == .library ? "This shortcut is in use by macOS. Choose another one." : "Check this key in System Settings → Keyboard → Keyboard Shortcuts → Screenshots."
                     continue
                 }
             }
@@ -327,7 +330,7 @@ struct ShortcutSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Button(manager.usesMacKeys ? "Manage Mac screenshot shortcuts…" : "Use Mac screenshot shortcuts…") { manager.cancelRecording(); showGuide = true }
+                Button(manager.macShortcutTitle) { manager.cancelRecording(); showGuide = true }
                     .sheet(isPresented: $showGuide) { MacShortcutGuide(manager: manager) }
             }
             ForEach([false, true], id: \.self) { hoverActions in

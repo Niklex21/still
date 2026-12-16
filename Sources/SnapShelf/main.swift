@@ -14,8 +14,10 @@ enum CaptureMode: String, CaseIterable {
 final class ShelfPanel: NSPanel {
     var onDismiss: (() -> Void)?
     var onScroll: ((NSEvent) -> Bool)?
+    var onMagnify: ((NSEvent) -> Void)?
     override func sendEvent(_ event: NSEvent) {
         if event.type == .scrollWheel, onScroll?(event) == true { return }
+        if event.type == .magnify, let onMagnify { onMagnify(event); return }
         super.sendEvent(event)
     }
     override var canBecomeKey: Bool { true }
@@ -24,7 +26,7 @@ final class ShelfPanel: NSPanel {
     override func performClose(_ sender: Any?) { if let onDismiss { onDismiss() } else { orderOut(sender) } }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSMenuDelegate {
     static var shared: AppDelegate!
     var store: CaptureStore!
     private var pendingOpenURLs: [URL] = []
@@ -38,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     private var shelfResizeGeneration = 0
     private var tuckedOrigin: CGPoint?
     var libraryWindow: NSWindow?
+    var quickSearch: QuickSearchPanel?
     var settingsWindow: NSWindow?
     var guideWindow: NSWindow?
     lazy var setup = SetupSession()
@@ -105,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             case .scrolling: if let session = self.scrollSession { session.finish() } else { self.capture(.scrolling) }
             case .shelf: self.toggleShelf()
             case .collapseShelf: self.toggleShelfCollapse()
-            case .library: self.searchAction()
+            case .library: self.toggleQuickSearch()
             default: self.performHoveredAction(action)
             }
         }
@@ -116,6 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             seedDemo()
             showLibrary()
             showShelf(manuallyOpened: false)
+        } else if testRoot == nil && setup.returningFromPrivacy && pendingOpenURLs.isEmpty {
+            showGuide()
         } else if Self.opensWindowAtLaunch(login: loginLaunch, background: CommandLine.arguments.contains("--background"), openingURLs: !pendingOpenURLs.isEmpty) {
             openFromFinder()
             if !store.shelf.isEmpty { showShelf(manuallyOpened: false) }
@@ -240,7 +245,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         edit.submenu = editMenu; main.addItem(edit)
         let window = NSMenuItem(); window.title = "Window"; let wm = NSMenu(title: "Window")
         wm.addItem(withTitle: "Library", action: #selector(libraryAction), keyEquivalent: "l")
-        wm.addItem(withTitle: "Shelf", action: #selector(shelfAction), keyEquivalent: "")
+        wm.delegate = self
+        wm.addItem(withTitle: "Show Shelf", action: #selector(shelfAction), keyEquivalent: "")
         wm.addItem(withTitle: "Search", action: #selector(searchAction), keyEquivalent: "f")
         wm.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         window.submenu = wm; main.addItem(window)
@@ -263,8 +269,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         let menu = NSMenu()
         for (index, mode) in CaptureMode.allCases.enumerated() { let item = NSMenuItem(title: mode.title, action: #selector(captureMenu(_:)), keyEquivalent: ""); item.tag = index; menu.addItem(item) }
         addExtraCaptureItems(to: menu)
+        menu.delegate = self
         menu.addItem(.separator()); menu.addItem(withTitle: "Show Shelf", action: #selector(shelfAction), keyEquivalent: "")
-        menu.addItem(withTitle: "Search Library…", action: #selector(searchAction), keyEquivalent: "")
+        menu.addItem(withTitle: "Search Screenshots…", action: #selector(toggleQuickSearch), keyEquivalent: "")
         menu.addItem(withTitle: "Paste Image", action: #selector(pasteAction), keyEquivalent: "")
         menu.addItem(.separator())
         let settings = menu.addItem(withTitle: "Settings…", action: #selector(settingsAction), keyEquivalent: ",")
@@ -304,6 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         if let text = NSApp.keyWindow?.firstResponder as? NSTextView { text.paste(nil) } else { store.paste() }
     }
     @objc func closeWindowsAction() {
+        quickSearch?.dismiss()
         dismissShelf()
         libraryWindow?.orderOut(nil); settingsWindow?.orderOut(nil); guideWindow?.close()
         Array(editors.values).forEach { $0.window?.performClose(nil) }
@@ -312,7 +320,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         Array(WalkthroughController.windows).forEach { $0.window?.performClose(nil) }
         updateMenuAfterOrdering()
     }
-    @objc func shelfAction() { showShelf() }
+    func menuWillOpen(_ menu: NSMenu) {
+        menu.items.first { $0.action == #selector(shelfAction) }?.title = shelfInteraction.toggleTitle
+    }
+    @objc func shelfAction() { toggleShelf() }
+    @objc func toggleQuickSearch() {
+        if let quickSearch, quickSearch.isVisible { quickSearch.dismiss(); return }
+        guard !capturing, scrollSession == nil else { return }
+        clearHoverTarget()
+        let panel = QuickSearchPanel(store: store)
+        quickSearch = panel
+        panel.present()
+    }
     @objc func libraryAction() { showLibrary() }
     @objc func searchAction() { showLibrary(); libraryWindow?.makeFirstResponder(librarySearchField); librarySearchField?.selectText(nil) }
     @objc func settingsAction() { showSettings() }
@@ -341,7 +360,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         hoveredCaptureID = nil; hoverSource = ""; shortcuts.setHoveredTargetActive(false)
     }
     func updateHoverTarget(_ id: UUID?, source: String) {
-        guard id != nil || hoverSource == source else { return }
+        // Typing or editing a match must never act on a different hovered preview.
+        guard quickSearch?.isVisible != true, id != nil || hoverSource == source else { return }
         hoveredCaptureID = id; hoverSource = id == nil ? "" : source
         shortcuts.setHoveredTargetActive(id != nil)
     }
@@ -359,7 +379,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             clearHoverTarget()
             performScreenshotAction(.trash, item: item, interaction: nil, pinned: item.isPinned)
         case .removeHovered:
-            if hoverSource.hasPrefix("library:") || (hoverSource == "shelf" && shelfInteraction.manuallyOpened) {
+            if hoverSource == id.uuidString && item.isPinned {
+                clearHoverTarget()
+                store.togglePin(id)
+            } else if hoverSource.hasPrefix("library:") || (hoverSource == "shelf" && shelfInteraction.manuallyOpened) {
                 store.delete(item)
             } else {
                 store.update(id) { $0.onShelf = false }
@@ -589,14 +612,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         shelfPositionMemory.applyingLayout = false
         shelfInteraction.dismiss()
     }
-    func hideShelfIfReviewed(afterAction: Bool = false) {
-        guard store.copiedID == nil, shelfInteraction.shouldHide(queueCount: store.shelf.count, pendingCount: store.pendingCount, afterAction: afterAction) else { return }
+    func hideShelfIfEmpty() {
+        guard store.copiedID == nil, shelfInteraction.shouldHideWhenEmpty(queueCount: store.shelf.count) else { return }
         hideShelf()
     }
     func expandShelf(_ expanded: Bool) {
         guard let panel = shelfPanel, panel.isVisible, !shelfInteraction.tucked else { return }
         if store.copiedID != nil && store.shelf.isEmpty && !shelfInteraction.manuallyOpened { return }
-        if store.copiedID == nil && shelfInteraction.shouldHide(queueCount: store.shelf.count, pendingCount: store.pendingCount) {
+        if store.copiedID == nil && shelfInteraction.shouldHideWhenEmpty(queueCount: store.shelf.count) {
             hideShelf()
             return
         }
@@ -632,13 +655,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     }
     func toggleShelf() {
         if shelfInteraction.tucked { setShelfTucked(false) }
-        else if shelfPanel?.isVisible == true { dismissShelf() }
+        else if shelfPanel?.isVisible == true { hideShelf() }
         else { showShelf() }
     }
     func showLibrary() {
         if libraryWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-            window.title = "Still"; window.titleVisibility = .hidden; window.minSize = NSSize(width: 740, height: 490)
+            window.title = "Still Library"; window.titleVisibility = .hidden; window.minSize = NSSize(width: 740, height: 490)
             let toolbar = NSToolbar(identifier: "Still.Library"); toolbar.delegate = self; toolbar.displayMode = .iconOnly
             window.toolbar = toolbar; window.toolbarStyle = .unified
             let host = NSHostingView(rootView: LibraryView(store: store)); host.sizingOptions = []; window.contentView = host; window.center()
@@ -648,7 +671,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         presentAppWindow(libraryWindow)
     }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.init("sidebar"), .flexibleSpace, .init("capture"), .init("import"), .init("settings"), .init("search")] }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.init("sidebar"), .flexibleSpace, .init("search"), .init("filters")]
+    }
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         if id.rawValue == "search" {
             let item = NSSearchToolbarItem(itemIdentifier: id)
@@ -658,25 +683,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             librarySearchField = item.searchField
             return item
         }
-        if id.rawValue == "capture" {
-            let item = NSMenuToolbarItem(itemIdentifier: id); item.label = "Capture"; item.toolTip = "Capture screenshot"
-            item.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "Capture screenshot")
-            let menu = NSMenu()
-            for (index, mode) in CaptureMode.allCases.enumerated() { let entry = NSMenuItem(title: mode.title, action: #selector(captureMenu(_:)), keyEquivalent: ""); entry.tag = index; entry.target = self; menu.addItem(entry) }
-            item.menu = menu; item.showsIndicator = true; item.isBordered = true
-            return item
-        }
-        let item = NSToolbarItem(itemIdentifier: id); item.target = self; item.isBordered = true
-        if id.rawValue == "sidebar" {
+        let item = NSToolbarItem(itemIdentifier: id)
+        if id.rawValue == "filters" {
+            item.label = "Filters"
+            item.toolTip = "Filter screenshots"
+            let button = NSHostingView(rootView: LibraryFilterButton(store: store))
+            item.view = button
+        } else if id.rawValue == "sidebar" {
+            item.target = self; item.isBordered = true
             item.label = "Sidebar"; item.toolTip = "Toggle sidebar"; item.image = NSImage(systemSymbolName: "sidebar.left", accessibilityDescription: "Toggle sidebar"); item.action = #selector(toggleSidebar)
-        } else if id.rawValue == "settings" {
-            item.label = "Settings"; item.toolTip = "Settings (⌘,)"
-            item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Settings")
-            item.action = #selector(settingsAction)
-            item.visibilityPriority = .high
-        } else {
-            item.label = "Import"; item.toolTip = "Import images"; item.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: "Import images"); item.action = #selector(importAction)
-        }
+        } else { return nil }
         return item
     }
     @objc func searchChanged(_ sender: NSSearchField) { store.query = sender.stringValue }
@@ -747,14 +763,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         return NSScreen.screens.map { CGRect(x: $0.frame.minX,y: mainTop - $0.frame.maxY,width: $0.frame.width,height: $0.frame.height) }
     }
     func capture(_ mode: CaptureMode, repeatLast: Bool = false, delay: Int = 0, privateCapture: Bool = false, practice: Bool = false) {
+        quickSearch?.dismiss()
         // A new capture request replaces an unfinished region selection, including a pending screen freeze.
         selection?.finish(nil)
         guard !capturing, scrollSession == nil else { return }
-        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-            let alert = NSAlert(); alert.messageText = "Allow Still to capture your screen"
-            alert.informativeText = "Enable Still in System Settings → Privacy & Security → Screen & System Audio Recording. macOS may ask you to reopen the app afterward."
-            alert.addButton(withTitle: "Open System Settings"); alert.addButton(withTitle: "Cancel")
-            if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!) }; return
+        guard CGPreflightScreenCaptureAccess() else {
+            showGuide()
+            setup.go(to: .access)
+            return
         }
         let sourceApp = NSWorkspace.shared.frontmostApplication
         let sourceWindows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -843,7 +859,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     private func enqueueCapture(_ image: CGImage, metadata: CaptureMetadata, privateCapture: Bool, encodedPNG: Data? = nil, originalWindow: (Data, WindowAppearance)? = nil, practice: Bool = false) {
         // A canceled selection, failed save or unrelated file import must never
         // complete onboarding. Wait for the real capture to reach the store.
-        let practiceGuide = practice && !privateCapture && setup.page == .access ? guideWindow : nil
+        let practiceGuide = practice && !privateCapture && setup.page == .tour ? guideWindow : nil
         capturePreparation.async { [weak self] in
             let prepared = Result { (try encodedPNG ?? Imaging.png(image), try Imaging.thumbnail(image)) }
             DispatchQueue.main.async {
@@ -857,7 +873,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         }
     }
     func finishPracticeCapture() {
-        guard let guideWindow, setup.page == .access else { return }
+        guard let guideWindow, setup.page == .tour else { return }
         guideWindow.close()
         if !setup.autoShelf {
             store.query = ""
@@ -882,7 +898,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--search-json"), CommandLin
     do {
         let root = ProcessInfo.processInfo.environment["STILL_DATA_DIR"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Still")
         let items = try LibraryDisk(root: root).load()
-        let results = SemanticSearch().rank(items, query: CommandLine.arguments[index + 1])
+        let results = SemanticSearch(root: root).rank(items, query: CommandLine.arguments[index + 1])
         let data = try JSONEncoder().encode(results.map { $0.id.uuidString })
         FileHandle.standardOutput.write(data); exit(0)
     } catch { FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(1) }

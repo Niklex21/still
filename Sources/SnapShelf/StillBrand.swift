@@ -55,19 +55,55 @@ struct WelcomeLandscape: View {
     }
 }
 
-/// The three sample shots are the same scenes as the interactive web shelf.
-/// They are bundled artwork, independent of the user's screenshot library.
+/// The middle shot always sits in front. Side shots slide clear of it
+/// instead of swapping layers halfway through a pointer movement.
+enum SampleShelfLayout {
+    static let size = CGSize(width: 460, height: 130)
+    static let card = CGSize(width: 144, height: 93)
+    static let corner: CGFloat = 11
+
+    struct Pose {
+        let center: CGPoint
+        let angle: Angle
+        let outline: CGPath
+
+        init(_ index: Int, raised: Bool) {
+            let side = CGFloat(index - 1)
+            center = CGPoint(x: size.width / 2 + side * (raised ? 150 : 122),
+                             y: size.height / 2 + (index == 1 ? -5 : 6) - (raised ? 10 : 0))
+            angle = .degrees(raised ? 0 : side * 8)
+            var transform = CGAffineTransform(translationX: center.x, y: center.y).rotated(by: angle.radians)
+            let rect = CGRect(x: -card.width / 2, y: -card.height / 2, width: card.width, height: card.height)
+            outline = CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: &transform)
+        }
+    }
+
+    static let resting = (0..<3).map { Pose($0, raised: false) }
+    static let lifted = (0..<3).map { Pose($0, raised: true) }
+
+    static func target(at point: CGPoint, current: Int?) -> Int? {
+        // Give every resting card priority over the moving one. The lifted
+        // outline only extends the target into otherwise empty sky.
+        if let index = [1, 0, 2].first(where: { resting[$0].outline.contains(point) }) { return index }
+        if let current, lifted[current].outline.contains(point) { return current }
+        return nil
+    }
+}
+
+/// The three sample shots are bundled artwork, independent of the user's library.
 struct SampleShelf: View {
+    private typealias Layout = SampleShelfLayout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var over: Int?
     var body: some View {
         ZStack {
             ForEach(StillBrand.samples.indices, id: \.self) { index in
-                let side = CGFloat(index - 1)
-                let raised = over == index
+                let raised = !reduceMotion && over == index
+                let pose = raised ? Layout.lifted[index] : Layout.resting[index]
+                let shape = RoundedRectangle(cornerRadius: Layout.corner, style: .continuous)
                 Image(nsImage: StillBrand.samples[index])
                     .resizable().interpolation(.high).scaledToFill()
-                    .frame(width: 144, height: 93)
+                    .frame(width: Layout.card.width, height: Layout.card.height)
                     .clipped()
                     .overlay(alignment: .bottomLeading) {
                         HStack(spacing: 4) {
@@ -75,21 +111,29 @@ struct SampleShelf: View {
                             Text("9:4\(index + 1) AM").font(.system(size: 9, weight: .semibold)).foregroundStyle(.black)
                         }.padding(.vertical, 3).padding(.horizontal, 6)
                             .background(.white.opacity(0.89), in: Capsule()).padding(6)
-                            .padding(.leading, index == 2 ? 25 : 0)
+                            .padding(.leading, index == 2 && !raised ? 25 : 0)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 0.7) }
+                    .clipShape(shape)
+                    .overlay { shape.strokeBorder(.white.opacity(0.55), lineWidth: 0.7) }
                     .shadow(color: .black.opacity(0.22), radius: 9, y: 8)
-                    .rotationEffect(.degrees(raised ? 0 : side * 8))
-                    .offset(x: side * 122, y: (index == 1 ? -5 : 6) - (raised ? 10 : 0))
-                    .zIndex(raised ? 3 : index == 1 ? 2 : 1)
-                    .onHover { inside in
-                        if !reduceMotion { withAnimation(.snappy(duration: 0.24)) {
-                            if inside { over = index } else if over == index { over = nil }
-                        } }
-                    }
+                    .rotationEffect(pose.angle)
+                    .position(pose.center)
+                    .zIndex(index == 1 ? 1 : 0)
+                    .allowsHitTesting(false)
             }
-        }.frame(width: 410, height: 130).accessibilityHidden(true)
+        }
+        .frame(width: Layout.size.width, height: Layout.size.height)
+        .contentShape(Rectangle())
+        .onContinuousHover { phase in
+            let next: Int?
+            switch phase {
+            case .active(let point): next = Layout.target(at: point, current: over)
+            case .ended: next = nil
+            }
+            if next != over { over = next }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.23), value: over)
+        .accessibilityHidden(true)
     }
 }
 
@@ -122,5 +166,32 @@ struct SetupHero: View {
                 }
             }
         }.background(Color(red: 0.66, green: 0.84, blue: 1)).clipped()
+    }
+}
+
+struct StillWorkspaceBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    var body: some View {
+        let dark = scheme == .dark
+        ZStack {
+            dark ? Color(red: 0.085, green: 0.105, blue: 0.14) : Color(red: 0.96, green: 0.975, blue: 0.992)
+            if !solid, let sky = StillBrand.sky {
+                GeometryReader { geo in
+                    Image(nsImage: sky).resizable().scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+                        .opacity(dark ? 0.065 : 0.12).accessibilityHidden(true)
+                }.clipped()
+            }
+        }.ignoresSafeArea().allowsHitTesting(false)
+    }
+}
+
+extension View {
+    @ViewBuilder func stillToolSurface(solid: Bool) -> some View {
+        if solid { background(Color(nsColor: .controlBackgroundColor), in: Capsule()) }
+        else if #available(macOS 26, *) {
+            glassEffect(.regular, in: .capsule)
+        } else { background(.regularMaterial, in: Capsule()) }
     }
 }

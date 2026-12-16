@@ -13,6 +13,7 @@ xcuserdata/
 
 # Local capture libraries and generated exports
 library.json
+SearchVectors/
 Images/
 Exports/
 Walkthroughs/
