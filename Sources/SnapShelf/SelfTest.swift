@@ -328,7 +328,7 @@ enum SelfTest {
         try expect(pinned.isPinned && !pinned.needsAttention, "Pinning marks viewed and preserves an independent floating image")
         let pinReload = try CaptureStore(root: root, pasteboard: clipboard)
         try expect(pinReload.captures.first(where: { $0.id == pin.id })!.isPinned, "Pin survives a library reload")
-        let pinWindow = PinnedCaptureController(item: pinned, store: store, offset: 0, onHover: { _ in })
+        let pinWindow = PinnedCaptureController(item: pinned, store: store, onHover: { _ in })
         try expect(pinWindow.window?.level == .floating && (pinWindow.window?.frame.maxX ?? 0) <= (NSScreen.main?.visibleFrame.maxX ?? 0), "Pinned window floats within its display")
         try expect(pinWindow.window?.styleMask.contains(.resizable) == true, "Pinned window can be resized")
         if let win = pinWindow.window, let screen = NSScreen.main?.visibleFrame {
@@ -365,6 +365,45 @@ enum SelfTest {
             let fingers = TrackpadPair(.init(x: 60, y: 70), .init(x: 140, y: 70))
             let slight = TrackpadPair(.init(x: 59, y: 70), .init(x: 141, y: 70))
             try expect(slight.magnification(from: fingers) > 1, "A small pinch exceeds the pan jitter threshold")
+            func sample(_ x: CGFloat, _ y: CGFloat, _ span: CGFloat = 80) {
+                let pair = TrackpadPair(CGPoint(x: x - span/2, y: y), CGPoint(x: x + span/2, y: y))
+                pinWindow.updatePair(pair, anchor: center, time: 4)
+                pinWindow.flushFrame()
+            }
+            let start = CGRect(x: (screen.midX - 150).rounded(), y: (screen.midY - 100).rounded(), width: 300, height: 200)
+            for x: CGFloat in [-1, 1] {
+                for y: CGFloat in [-1, 1] {
+                    win.setFrame(CGRect(x: x > 0 ? screen.maxX - 300 : screen.minX,
+                                        y: y > 0 ? screen.maxY - 200 : screen.minY, width: 300, height: 200), display: false)
+                    let corner = win.frame
+                    sample(100, 100)
+                    sample(100 + 20*x, 100 + 20*y)
+                    try expect(win.frame == corner, "The pin cannot be pushed past a display corner")
+                    sample(100 + 18*x, 100 + 18*y)
+                    try expect((corner.midX - win.frame.midX)*x >= 6 && (corner.midY - win.frame.midY)*y >= 6,
+                               "Reversing a pan immediately leaves the screen edge")
+                    pinWindow.updatePair(nil, anchor: center, time: 4.1)
+                }
+            }
+            win.setFrame(start, display: false)
+            sample(100, 100); sample(100, 100, 15)
+            let minWidth = win.frame.width
+            sample(100, 100, 19)
+            try expect(win.frame.width > minWidth + 5, "Reversing a pinch at minimum size immediately zooms in")
+            pinWindow.updatePair(nil, anchor: center, time: 5)
+            win.setFrame(start, display: false)
+            for i in 0...60 {
+                let offset = 12 * sin(CGFloat(i) * .pi / 30)
+                sample(90 + offset, 100 + offset/2, 80 + offset/2)
+            }
+            pinWindow.updatePair(nil, anchor: center, time: 6)
+            try expect(win.frame == start, "A combined pinch and pan can return precisely to its original frame")
+            pinWindow.adjust(scale: 1.2, movement: CGPoint(x: 10, y: 10), anchor: center, time: 7)
+            pinWindow.beginDirectInteraction(time: 7.01)
+            let direct = win.frame.offsetBy(dx: 20, dy: 10)
+            win.setFrame(direct, display: false)
+            pinWindow.flushFrame(); pinWindow.finishAdjustment()
+            try expect(win.frame == direct, "A queued pinch cannot override a new direct drag")
         }
         pinWindow.window?.performClose(nil)
         try expect(store.captures.first(where: { $0.id == pin.id })?.isPinned == false && pinChanges == 2, "Closing a pin unpins it without deleting the screenshot")
@@ -525,6 +564,8 @@ enum SelfTest {
         try expect(defaultShelf.minX == display.minX + 20 && defaultShelf.minY == display.minY + 20, "Shelf starts at the bottom left")
         try expect(defaultPin.maxX == display.maxX - 24 && defaultPin.minY == display.minY + 24, "Pins start at the bottom right")
         try expect(stackedPin.minX == defaultPin.minX - 16 && stackedPin.minY == defaultPin.minY + 16, "Additional pins overlap with a diagonal offset")
+        let nextPin = PanelPlacement.pinFrame(size: size, screen: display, anchor: nil, depth: 0, occupied: [defaultPin])
+        try expect(nextPin == stackedPin, "An occupied pin stays in place and the new pin takes the next slot")
         PanelPlacement.save(CGPoint(x: 850, y: 180), key: "testAnchor", defaults: preferences)
         let anchor = PanelPlacement.savedPoint("testAnchor", defaults: preferences)
         try expect(anchor == CGPoint(x: 850, y: 180), "Latest floating position survives preference reload")

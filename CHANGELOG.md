@@ -2,13 +2,13 @@
 
 ## Unreleased
 
-### 1.4.0 Preview 1 (build 41)
+### 1.4.0 Preview 1 (build 42)
 
 #### Find a screenshot from anywhere
 
 - Press **⌥⇧Space** to search by text, app or subject. Preview results with the arrow keys, press Return to copy an image, **⇧⌘C** for text or **⌘E** to edit. View matching words alongside on-device AI descriptions.
 - Still indexes text and meaning in the background. Exact hits appear first. Related results follow as the index fills, and Still reuses it after a restart. Private captures skip search.
-- Hover over a pin to pinch and move it with two fingers. The image resizes with the display refresh and the final position is saved once. **⌘⌫** now closes the pin and keeps the screenshot in History. **⌥⌘⌫** moves it to Trash.
+- Hover over a pin to pinch and move it with two fingers. Change direction at any screen edge or size limit without getting stuck. Drag one pin without moving the others. **⌘⌫** now closes the pin and keeps the screenshot in History. **⌥⌘⌫** moves it to Trash.
 
 #### Markup
 

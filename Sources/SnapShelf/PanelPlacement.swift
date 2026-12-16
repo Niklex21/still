@@ -8,10 +8,19 @@ enum PanelPlacement {
                             y: corner.top ? screen.maxY - size.height - 20 : screen.minY + 20)
         return clamped(CGRect(origin: origin ?? start, size: size), to: screen)
     }
-    static func pinFrame(size: CGSize, screen: CGRect, anchor: CGPoint?, depth: Int) -> CGRect {
+    static func pinFrame(size: CGSize, screen: CGRect, anchor: CGPoint?, depth: Int, occupied: [CGRect] = []) -> CGRect {
         let anchor = anchor ?? CGPoint(x: screen.maxX - 24, y: screen.minY + 24)
-        let shift = CGFloat(min(8, max(0, depth))) * 16
-        return clamped(CGRect(x: anchor.x - size.width - shift, y: anchor.y + shift, width: size.width, height: size.height), to: screen)
+        let base = clamped(CGRect(x: anchor.x - size.width, y: anchor.y, width: size.width, height: size.height), to: screen)
+        // New references cascade into free space. Never move existing
+        // references just because another one was added or dragged.
+        let dx: CGFloat = base.minX - screen.minX < 128 && base.midX < screen.midX ? 16 : -16
+        let dy: CGFloat = screen.maxY - base.maxY < 128 && base.midY > screen.midY ? -16 : 16
+        var candidate = base
+        for step in min(max(0, depth), 8)...8 {
+            candidate = clamped(base.offsetBy(dx: CGFloat(step) * dx, dy: CGFloat(step) * dy), to: screen)
+            if !occupied.contains(where: { abs($0.maxX - candidate.maxX) < 8 && abs($0.minY - candidate.minY) < 8 }) { break }
+        }
+        return candidate
     }
     static func clamped(_ frame: CGRect, to screen: CGRect) -> CGRect {
         let size = CGSize(width: min(frame.width, screen.width), height: min(frame.height, screen.height))

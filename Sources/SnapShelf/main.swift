@@ -15,7 +15,9 @@ final class ShelfPanel: NSPanel {
     var onDismiss: (() -> Void)?
     var onScroll: ((NSEvent) -> Bool)?
     var onMagnify: ((NSEvent) -> Void)?
+    var onDirectInteraction: ((TimeInterval) -> Void)?
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown { onDirectInteraction?(event.timestamp) }
         if event.type == .scrollWheel, onScroll?(event) == true { return }
         if event.type == .magnify, let onMagnify { onMagnify(event); return }
         super.sendEvent(event)
@@ -434,25 +436,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSM
             shelfInteraction.pointer(over: id, inside: false)
             pinnedWindows.removeValue(forKey: id)?.close()
         }
-        for (depth, item) in pinned.enumerated() where pinnedWindows[item.id] == nil {
-            let controller = PinnedCaptureController(item: item, store: store, offset: depth, onHover: { [weak self] id in
+        var added: [PinnedCaptureController] = []
+        for item in pinned where pinnedWindows[item.id] == nil {
+            let occupied = pinnedWindows.values.compactMap { $0.window?.frame }
+            let controller = PinnedCaptureController(item: item, store: store, occupied: occupied, onHover: { [weak self] id in
                 self?.updateHoverTarget(id, source: item.id.uuidString)
             })
-            controller.onMove = { [weak self] frame in self?.pinMoved(item.id, frame: frame) }
+            controller.onMove = { frame in
+                PanelPlacement.save(CGPoint(x: frame.maxX, y: frame.minY), key: "pinAnchor.v2")
+            }
             pinnedWindows[item.id] = controller
+            added.append(controller)
+        }
+        for controller in added.reversed() {
             controller.showWindow(nil)
+            controller.window?.orderFrontRegardless()
         }
-        let anchor = PanelPlacement.savedPoint("pinAnchor.v2")
-        for (depth, item) in pinned.enumerated().reversed() {
-            pinnedWindows[item.id]?.place(anchor: anchor, depth: depth)
-            pinnedWindows[item.id]?.window?.orderFrontRegardless()
-        }
-    }
-    func pinMoved(_ id: UUID, frame: CGRect) {
-        let anchor = CGPoint(x: frame.maxX, y: frame.minY)
-        PanelPlacement.save(anchor, key: "pinAnchor.v2")
-        let others = store.captures.filter { $0.isPinned && $0.id != id }.sorted { ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
-        for (depth, item) in others.enumerated() { pinnedWindows[item.id]?.place(anchor: anchor, depth: depth + 1) }
     }
     func showShelf(manuallyOpened: Bool = true) {
         let wasVisible = shelfPanel?.isVisible == true

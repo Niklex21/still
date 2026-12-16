@@ -5,7 +5,14 @@ import SnapShelfCore
 final class PinnedCaptureController: NSWindowController, NSWindowDelegate {
     private let interaction = ShelfInteraction()
     private var placing = true
-    private var gesture: (pair: TrackpadPair, frame: CGRect, anchor: CGPoint)?
+    private struct Gesture {
+        let pair: TrackpadPair
+        let frame: CGRect
+        let anchor: CGPoint
+        var previousScale: CGFloat = 1
+        var previousTravel: CGPoint = .zero
+    }
+    private var gesture: Gesture?
     private var lastTouchEnd: TimeInterval = -.infinity
     private var pendingFrame: CGRect?
     private var preciseFrame: CGRect?
@@ -13,13 +20,13 @@ final class PinnedCaptureController: NSWindowController, NSWindowDelegate {
     private var commitMove: DispatchWorkItem?
     private var reportedFrame: CGRect?
     var onMove: ((CGRect) -> Void)?
-    init(item: Capture, store: CaptureStore, offset: Int, onHover: @escaping (UUID?) -> Void) {
+    init(item: Capture, store: CaptureStore, occupied: [CGRect] = [], onHover: @escaping (UUID?) -> Void) {
         interaction.onHoverChanged = onHover
         let anchor = PanelPlacement.savedPoint("pinAnchor.v2")
         let screen = PanelPlacement.screen(containing: anchor)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let scale = min(1, 500 / CGFloat(max(1, item.width)), 360 / CGFloat(max(1, item.height)))
         let size = NSSize(width: max(180, CGFloat(item.width) * scale), height: max(120, CGFloat(item.height) * scale))
-        let frame = PanelPlacement.pinFrame(size: size, screen: screen, anchor: anchor, depth: offset)
+        let frame = PanelPlacement.pinFrame(size: size, screen: screen, anchor: anchor, depth: 0, occupied: occupied)
         let panel = ShelfPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel, .resizable], backing: .buffered, defer: false)
         panel.title = "Pinned · \(item.title)"
         panel.level = .floating; panel.isFloatingPanel = true; panel.hidesOnDeactivate = false
@@ -34,7 +41,11 @@ final class PinnedCaptureController: NSWindowController, NSWindowDelegate {
         panel.contentAspectRatio = size
         panel.minSize = NSSize(width: 180, height: 120)
         super.init(window: panel)
+        reportedFrame = panel.frame
         panel.delegate = self; placing = false
+        panel.onDirectInteraction = { [weak self] timestamp in
+            self?.beginDirectInteraction(time: timestamp)
+        }
         host.onPair = { [weak self] pair, point, time in self?.updatePair(pair, anchor: point, time: time) }
         panel.onMagnify = { [weak self] event in
             self?.adjust(scale: max(0.01, 1 + event.magnification * 1.2), movement: .zero,
@@ -73,15 +84,32 @@ final class PinnedCaptureController: NSWindowController, NSWindowDelegate {
         }
         guard let initial = gesture else {
             finishAdjustment()
-            gesture = (pair, window.frame, anchor)
+            gesture = Gesture(pair: pair, frame: window.frame, anchor: anchor)
             return
         }
         let translation = pair.travel(from: initial.pair)
         let scale = pair.magnification(from: initial.pair)
         guard scale != 1 || hypot(translation.x, translation.y) >= 1.5 || preciseFrame != nil else { return }
-        let frame = Self.transformed(initial.frame, anchor: initial.anchor, scale: scale, movement: translation,
-                                     screen: screen.visibleFrame, minimum: window.minSize)
-        queue(frame)
+        // Apply only the change since the last sample to the bounded frame.
+        // Motion past an edge or a size limit must not build up a dead zone
+        // when the fingers immediately reverse direction.
+        let base = preciseFrame ?? initial.frame
+        let ratio = base.width / initial.frame.width
+        let focus = CGPoint(x: initial.anchor.x * ratio, y: initial.anchor.y * ratio)
+        let delta = CGPoint(x: translation.x - initial.previousTravel.x, y: translation.y - initial.previousTravel.y)
+        let factor = 1 + (scale - initial.previousScale) / ratio
+        gesture?.previousTravel = translation
+        gesture?.previousScale = scale
+        queue(Self.transformed(base, anchor: focus, scale: factor, movement: delta,
+                               screen: screen.visibleFrame, minimum: window.minSize))
+    }
+    func beginDirectInteraction(time: TimeInterval) {
+        // The click belongs to the visible frame. A queued sample from the
+        // prior pinch must never move that frame under a new mouse drag.
+        pendingFrame = nil
+        gesture = nil
+        lastTouchEnd = time
+        finishAdjustment()
     }
     // Some devices only send named gestures. Ignore duplicate events from
     // AppKit during a raw pair and the inertial tail after the fingers lift.
@@ -105,6 +133,7 @@ final class PinnedCaptureController: NSWindowController, NSWindowDelegate {
     // only the latest sample on each refresh, without forcing a redraw.
     private func queue(_ frame: CGRect) {
         guard let window else { return }
+        if preciseFrame == nil { commitMove?.cancel(); commitMove = nil }
         preciseFrame = frame
         pendingFrame = frame
         if displayLink == nil {
@@ -121,16 +150,19 @@ final class PinnedCaptureController: NSWindowController, NSWindowDelegate {
     func flushFrame() {
         guard let window, let next = pendingFrame else { return }
         pendingFrame = nil
-        if next == window.frame { return }
+        // AppKit rounds the origin down. Round once here so returning to
+        // 373.999999999 points lands at 374 instead of drifting a point.
+        let display = CGRect(x: next.minX.rounded(), y: next.minY.rounded(),
+                             width: next.width.rounded(), height: next.height.rounded())
+        if display == window.frame { return }
         placing = true
-        window.setFrame(next, display: false, animate: false)
+        window.setFrame(display, display: false, animate: false)
         placing = false
     }
     func finishAdjustment() {
-        guard gesture == nil else { return }
+        guard gesture == nil, preciseFrame != nil else { return }
         commitMove?.cancel(); commitMove = nil
         displayLink?.invalidate(); displayLink = nil
-        guard preciseFrame != nil else { return }
         flushFrame()
         preciseFrame = nil
         reportPosition()
@@ -140,17 +172,12 @@ final class PinnedCaptureController: NSWindowController, NSWindowDelegate {
         reportedFrame = window.frame
         onMove?(window.frame)
     }
-    func place(anchor: CGPoint?, depth: Int) {
-        guard let window else { return }
-        guard gesture == nil, preciseFrame == nil else { return }
-        let screen = PanelPlacement.screen(containing: anchor)?.visibleFrame ?? window.frame
-        placing = true
-        window.setFrame(PanelPlacement.pinFrame(size: window.frame.size, screen: screen, anchor: anchor, depth: depth), display: false)
-        reportedFrame = window.frame
-        placing = false
-    }
     func windowDidMove(_ notification: Notification) {
-        if !placing, gesture == nil, preciseFrame == nil { reportPosition() }
+        guard !placing, gesture == nil, preciseFrame == nil else { return }
+        commitMove?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.reportPosition() }
+        commitMove = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
     }
     override func close() {
         commitMove?.cancel()
@@ -164,7 +191,8 @@ final class PinnedCaptureController: NSWindowController, NSWindowDelegate {
 private final class PinHostingView: NSHostingView<PinnedCaptureView> {
     var onPair: ((TrackpadPair?, CGPoint, TimeInterval) -> Void)?
     private func track(_ event: NSEvent) {
-        onPair?(TrackpadPair(event: event, in: self), event.locationInWindow, event.timestamp)
+        let fingers = NSEvent.pressedMouseButtons & 1 == 0 ? TrackpadPair(event: event, in: self) : nil
+        onPair?(fingers, event.locationInWindow, event.timestamp)
     }
     override func touchesBegan(with event: NSEvent) { track(event) }
     override func touchesMoved(with event: NSEvent) { track(event) }
