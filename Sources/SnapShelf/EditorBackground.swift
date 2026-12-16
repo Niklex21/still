@@ -182,13 +182,15 @@ struct BackgroundInspector: View {
                         if let photo { Image(decorative: photo, scale: 2).resizable().scaledToFill() }
                         else { Color.primary.opacity(0.05); Image(systemName: "photo.badge.plus").foregroundStyle(.secondary) }
                     case .transparent:
-                        Canvas { ctx, _ in
+                        // A static path avoids Canvas's Metal pipeline on Macs
+                        // without a graphics device, including virtualized Intel.
+                        Path { path in
                             for y in 0...5 {
                                 for x in 0...10 where (x + y).isMultiple(of: 2) {
-                                    ctx.fill(Path(CGRect(x: x * 8, y: y * 8, width: 8, height: 8)), with: .color(.primary.opacity(0.10)))
+                                    path.addRect(CGRect(x: x * 8, y: y * 8, width: 8, height: 8))
                                 }
                             }
-                        }
+                        }.fill(Color.primary.opacity(0.10))
                     }
                 }.frame(width: 84, height: 47)
                     .clipShape(RoundedRectangle(cornerRadius: 9))
