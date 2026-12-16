@@ -50,13 +50,21 @@ enum ReleaseReadinessSelfTest {
         let image = context.makeImage()!
         let a = try store.add(image,title: "One"), b = try store.add(image,title: "Two"), c = try store.add(image,title: "Three"), d = try store.add(image,title: "Four")
         try expect(store.compactShelf.recent.map(\.id) == [d.id,c.id,b.id] && store.compactShelf.older.map(\.id) == [a.id], "Queue keeps three current captures and a genuinely pending older stack")
+        // Let queued callbacks finish even when a busy test runner delays its main loop.
+        func waitForShelf(_ condition: () -> Bool) {
+            let deadline = ProcessInfo.processInfo.systemUptime + 2
+            while !condition() && ProcessInfo.processInfo.systemUptime < deadline { settle(0.005) }
+        }
         let stack = ShelfInteraction(reviewDelay: 0.02, expansionDelay: 0.01, collapseDelay: 0.02)
         stack.onViewed = { store.markReviewed($0) }
         stack.present(expanded: false)
-        stack.pointerInside(true); stack.stackHovered(true); settle()
-        stack.visibleItems(Set(store.shelf.map(\.id))); settle()
+        stack.pointerInside(true); stack.stackHovered(true)
+        waitForShelf { stack.expanded }
+        stack.visibleItems(Set(store.shelf.map(\.id)))
+        waitForShelf { store.pendingCount == 0 }
         try expect(stack.expanded && store.pendingCount == 0, "Hovering over the fourth preview opens the stack and clears the visible unread dots")
-        stack.pointerInside(false); settle()
+        stack.pointerInside(false)
+        waitForShelf { !stack.expanded }
         try expect(!stack.expanded && !stack.shouldHideWhenEmpty(queueCount: store.shelf.count) &&
                    store.compactShelf.recent.map(\.id) == [d.id,c.id,b.id] && store.compactShelf.older.map(\.id) == [a.id],
                    "Leaving the stack keeps all four screenshots in the exact same queue slots")
