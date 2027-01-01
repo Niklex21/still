@@ -43,13 +43,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.11.1",
+    "@raycast/api": "^2.18.1",
     "react": "^19.0.0"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "@types/react": "^19.0.0",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "typescript": "^7.1.2"
   },
   "scripts": {
     "build": "ray build",
